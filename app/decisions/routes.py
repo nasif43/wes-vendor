@@ -125,6 +125,7 @@ async def create_decision(
                     vendor_name=vendor.contact_person or vendor.company_name,
                     requisition_title=req.title if req else "",
                     approved=True if is_winner else False,
+                    for_user=req.creator if req else None,
                 )
                 if param:
                     email_params.append(param)
@@ -231,6 +232,7 @@ async def approve_decision(
                     vendor_name=vendor.contact_person or vendor.company_name,
                     requisition_title=req.title if req else "",
                     approved=is_approved and is_winner,
+                    for_user=req.creator if req else None,
                 )
                 if param:
                     email_params.append(param)

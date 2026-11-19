@@ -164,6 +164,7 @@ async def send_requisition(
                     company_name=vendor.company_name,
                     contact_person=vendor.contact_person,
                     requisition_ref=req_ref,
+                    for_user=user or req.creator,
                 )
             )
             emailed_links.append(link)
@@ -508,6 +509,7 @@ async def start_negotiation(
                         company_name=vendor.company_name,
                         contact_person=vendor.contact_person,
                         requisition_ref=req_ref,
+                        for_user=req.creator or user,
                     )
                 )
                 email_links.append(v2_lnk)
@@ -557,6 +559,7 @@ async def start_negotiation(
                 requisition_ref=req.reference_code,
                 contacted_suppliers=contacted_supplier_names,
                 requisition_url=req_url,
+                officer_user=creator,
             )
             if proc_param:
                 await send_batch([proc_param])
@@ -662,6 +665,7 @@ async def resend_supplier_link(
                     company_name=vendor.company_name,
                     contact_person=vendor.contact_person,
                     requisition_ref=req_ref,
+                    for_user=user or req.creator,
                 )
             )
         else:
@@ -675,6 +679,7 @@ async def resend_supplier_link(
                     company_name=vendor.company_name,
                     contact_person=vendor.contact_person,
                     requisition_ref=req_ref,
+                    for_user=user or req.creator,
                 )
             )
     else:
@@ -694,6 +699,7 @@ async def resend_supplier_link(
                 company_name=vendor.company_name,
                 contact_person=vendor.contact_person,
                 requisition_ref=req_ref,
+                for_user=user or req.creator,
             )
         )
 

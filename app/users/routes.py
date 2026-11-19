@@ -94,8 +94,9 @@ async def create_user(
     is_admin = target_role == UserRole.ADMIN
     is_mgmt_role = target_role in (UserRole.MANAGEMENT, UserRole.ADMIN)
     final_is_mgmt = is_management or is_mgmt_role
+    # Procurement roles (both Executive and Manager) are strictly blind to prices by default
     final_view_quotes = can_view_quotations or final_is_mgmt or target_role == UserRole.OPERATIONS_MANAGER
-    final_view_all = can_view_all_requisitions or final_is_mgmt or target_role in (UserRole.QC_RECEIVER, UserRole.OPERATIONS_MANAGER)
+    final_view_all = can_view_all_requisitions or final_is_mgmt or target_role in (UserRole.QC_RECEIVER, UserRole.OPERATIONS_MANAGER, UserRole.PROCUREMENT_MANAGER)
     final_do_qc = can_do_qc or final_is_mgmt or target_role in (UserRole.QC_RECEIVER, UserRole.OPERATIONS_MANAGER)
     final_audit = can_access_audit or is_admin
     final_users = can_access_users or is_admin

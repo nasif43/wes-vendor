@@ -376,6 +376,7 @@ async def submit_quotation(
                 is_blind=is_blind,
                 compare_url=compare_url,
                 requisition_ref=req_ref,
+                officer_user=link.requisition.creator,
             )
             email_params.extend(notification_payloads)
 
@@ -390,6 +391,7 @@ async def submit_quotation(
                     company_name=link.vendor.company_name if link.vendor else None,
                     contact_person=link.vendor.contact_person if link.vendor else None,
                     requisition_ref=req_ref,
+                    for_user=link.requisition.creator if link.requisition else None,
                 )
             )
 

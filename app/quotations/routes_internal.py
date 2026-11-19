@@ -23,16 +23,37 @@ async def quotation_inbox(
 ):
     from app.main import templates
 
-    if not user.can_see_quotes:
+    # Procurement officers, managers, operations manager, and admins can all view the quotation status inbox
+    role_val = user.role.value if hasattr(user.role, "value") else str(user.role or "")
+    if not (user.is_procurement or user.can_see_quotes or user.is_management or role_val == "admin"):
         await db.commit()
         return RedirectResponse(url="/requisitions?error=Permission+denied", status_code=303)
 
-    from app.requisitions.models import RequisitionStatus
-    result = await db.execute(
+    from app.requisitions.models import RequisitionStatus, RequisitionVendor
+    from sqlalchemy.orm import selectinload
+
+    stmt = (
         select(Requisition)
-        .where(Requisition.status == RequisitionStatus.IN_PROGRESS)
+        .options(
+            selectinload(Requisition.vendor_links).selectinload(RequisitionVendor.vendor),
+            selectinload(Requisition.vendor_links).selectinload(RequisitionVendor.quotations),
+            selectinload(Requisition.creator),
+        )
+        .where(
+            Requisition.status.in_([
+                RequisitionStatus.NEW,
+                RequisitionStatus.IN_PROGRESS,
+                RequisitionStatus.NEGOTIATING,
+            ])
+        )
         .order_by(Requisition.created_at.desc())
     )
+
+    # Role-based requisition scope: Executives see their own, managers and admin see all
+    if not user.can_see_all_requisitions:
+        stmt = stmt.where(Requisition.created_by == user.id)
+
+    result = await db.execute(stmt)
     requisitions = result.scalars().all()
     return templates.TemplateResponse(
         request, "quotations/inbox.html", {"user": user, "requisitions": requisitions}
@@ -131,7 +152,7 @@ async def forward_quotation_to_cc(
     db: AsyncSession = Depends(get_db),
 ):
     from sqlalchemy.orm import selectinload
-    from app.email.resend import get_cc_emails, send_batch, settings as email_settings
+    from app.email.resend import resolve_cc_emails, send_batch, settings as email_settings
     from app.quotations.routes_vendor import _generate_quotation_pdf
     from app.audit.service import log_action
 
@@ -153,7 +174,8 @@ async def forward_quotation_to_cc(
         await db.commit()
         return RedirectResponse(url="/quotations/inbox?error=Quotation+link+not+found", status_code=303)
 
-    cc = await get_cc_emails()
+    creator = link.requisition.creator if (link.requisition and hasattr(link.requisition, "creator")) else None
+    cc = await resolve_cc_emails(for_user=creator)
     if not cc:
         await db.commit()
         return RedirectResponse(

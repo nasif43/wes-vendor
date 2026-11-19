@@ -10,6 +10,7 @@ from app.database import Base
 
 class UserRole(enum.StrEnum):
     PROCUREMENT = "procurement"
+    PROCUREMENT_MANAGER = "procurement_manager"
     QC_RECEIVER = "qc_receiver"
     OPERATIONS_MANAGER = "operations_manager"
     MANAGEMENT = "management"
@@ -19,7 +20,9 @@ class UserRole(enum.StrEnum):
     def _missing_(cls, value):
         if isinstance(value, str):
             val_lower = value.lower().replace("-", "_")
-            if val_lower in ("purchase_person", "purchaser", "purchase", "requester"):
+            if val_lower in ("procurement_manager", "purchase_manager", "proc_manager", "procurement_lead"):
+                return cls.PROCUREMENT_MANAGER
+            if val_lower in ("purchase_person", "purchaser", "purchase", "requester", "procurement_executive", "procurement_exec", "proc_exec"):
                 return cls.PROCUREMENT
             if val_lower in ("receiver", "qc", "receiver_and_qc", "qc_and_receiver"):
                 return cls.QC_RECEIVER
@@ -71,13 +74,22 @@ class UserProfile(Base):
     @property
     def is_procurement(self) -> bool:
         role_str = str(self.role.value) if hasattr(self.role, "value") else str(self.role or "")
-        return bool(role_str in ("procurement", "admin") or self.is_management)
+        return bool(role_str in ("procurement", "procurement_manager", "admin") or self.is_management)
 
+    @property
+    def is_procurement_executive(self) -> bool:
+        role_str = str(self.role.value) if hasattr(self.role, "value") else str(self.role or "")
+        return bool(role_str == "procurement")
+
+    @property
+    def is_procurement_manager(self) -> bool:
+        role_str = str(self.role.value) if hasattr(self.role, "value") else str(self.role or "")
+        return bool(role_str == "procurement_manager")
 
     @property
     def can_create_requisitions(self) -> bool:
         role_str = str(self.role.value) if hasattr(self.role, "value") else str(self.role or "")
-        return bool(role_str in ("procurement", "management", "admin", "operations_manager") or self.is_management)
+        return bool(role_str in ("procurement", "procurement_manager", "management", "admin", "operations_manager") or self.is_management)
 
 
     @property
@@ -145,7 +157,7 @@ class UserProfile(Base):
         Management-flagged users and those explicitly granted can_view_quotations are exempt."""
         role_str = str(self.role.value) if hasattr(self.role, "value") else str(self.role or "")
         return bool(
-            role_str == "procurement"
+            role_str in ("procurement", "procurement_manager")
             and not self.is_management
             and not self.can_view_quotations
         )

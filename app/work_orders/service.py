@@ -321,13 +321,14 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
 async def send_work_order_email(work_order, pdf_bytes: bytes) -> bool:
     """Send the work order PDF to the winning supplier + management CC."""
     try:
-        from app.email.resend import get_cc_emails, _apply_cc, send_batch, settings
+        from app.email.resend import resolve_cc_emails, _apply_cc, send_batch, settings
         vendor = work_order.vendor
         req = work_order.requisition
         if not vendor or not vendor.contact_email:
             return False
 
-        cc = await get_cc_emails()
+        creator = req.creator if (req and hasattr(req, "creator")) else None
+        cc = await resolve_cc_emails(for_user=creator)
         supplier_name = vendor.company_name
         req_title = req.title if req else "N/A"
 

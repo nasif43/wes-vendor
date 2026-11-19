@@ -91,10 +91,14 @@
 
             <!-- Status filter -->
             <select name="status_filter" onchange="this.form.submit()"
-                class="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white text-slate-600 font-medium min-h-[44px]">
-                <option value="">All statuses</option>
+                class="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white text-slate-700 font-medium min-h-[44px]">
+                <option value="in_progress" {% if status_filter == 'in_progress' %}selected{% endif %}>In Progress (Active)</option>
+                <option value="all" {% if status_filter == 'all' or (not status_filter and (user.is_management or user.role.value == 'admin')) %}selected{% endif %}>All Statuses (Including Resolved)</option>
+                <option value="active" {% if status_filter == 'active' %}selected{% endif %}>All Active (RFQ / In Progress / Negotiating)</option>
                 {% for s in ui_status_list %}
+                {% if s.value != 'in_progress' %}
                 <option value="{{ s.value }}" {% if status_filter == s.value %}selected{% endif %}>{{ s.value.replace('_', ' ').title() }}</option>
+                {% endif %}
                 {% endfor %}
             </select>
 
@@ -150,6 +154,19 @@
                                 {% if req.creator %}By {{ req.creator.full_name }}{% endif %}
                                 {% if item.confirmed_at %} · Confirmed {{ item.confirmed_at | format_date_bst('%b %d') }}{% endif %}
                             </div>
+                            {% if item.total_invited > 0 and item.stage in ('in_progress', 'new', 'negotiating') %}
+                            <div class="mt-1">
+                                {% if item.pending_count > 0 %}
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                                    ⏳ {{ item.submitted_count }}/{{ item.total_invited }} received · {{ item.pending_count }} awaiting
+                                </span>
+                                {% else %}
+                                <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                                    ✓ All {{ item.total_invited }} quotes received
+                                </span>
+                                {% endif %}
+                            </div>
+                            {% endif %}
                         </td>
                         <td class="py-3 px-4 border-r border-slate-200 text-slate-600">
                             {% if req.items %}
@@ -254,6 +271,19 @@
                         {% if req.creator %}<span>By {{ req.creator.full_name }}</span> · {% endif %}
                         <span>{{ req.created_at | format_date_bst('%b %d, %Y') }}</span>
                     </div>
+                    {% if item.total_invited > 0 and item.stage in ('in_progress', 'new', 'negotiating') %}
+                    <div class="mt-2">
+                        {% if item.pending_count > 0 %}
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                            ⏳ {{ item.submitted_count }}/{{ item.total_invited }} received · {{ item.pending_count }} awaiting
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
+                            ✓ All {{ item.total_invited }} quotes received
+                        </span>
+                        {% endif %}
+                    </div>
+                    {% endif %}
                 </div>
 
                 <!-- Line Items Summary & Total Qty -->

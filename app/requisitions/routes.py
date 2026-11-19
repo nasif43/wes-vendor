@@ -93,8 +93,24 @@ async def list_requisitions(
         stmt = stmt.where(or_(*search_conditions))
 
     # ── Status filter ─────────────────────────────────────────────────────────
-    if status_filter:
-        if status_filter == "cancelled":
+    # Default for procurement officers: only show active in-progress procurements unless explicitly overridden
+    raw_status_param = request.query_params.get("status_filter")
+    if raw_status_param is None:
+        if user.is_procurement and not user.is_management and user.role != UserRole.ADMIN:
+            status_filter = "in_progress"
+        else:
+            status_filter = ""
+    else:
+        status_filter = raw_status_param.strip().lower()
+
+    if status_filter and status_filter != "all":
+        if status_filter == "active":
+            stmt = stmt.where(Requisition.status.in_([
+                RequisitionStatus.NEW.value,
+                RequisitionStatus.IN_PROGRESS.value,
+                RequisitionStatus.NEGOTIATING.value,
+            ]))
+        elif status_filter == "cancelled":
             stmt = stmt.where(Requisition.status.in_([RequisitionStatus.CANCELLED.value, RequisitionStatus.REJECTED.value]))
         else:
             try:
@@ -171,6 +187,10 @@ async def list_requisitions(
             if diff >= 0:
                 lead_time_days = round(diff, 1)
 
+        total_invited = len(req.vendor_links) if req.vendor_links else 0
+        submitted_count = len([l for l in req.vendor_links if l.status == "submitted" or getattr(l, "quotation", None)]) if req.vendor_links else 0
+        pending_count = total_invited - submitted_count
+
         items.append({
             "req": req,
             "decision": decision,
@@ -178,6 +198,9 @@ async def list_requisitions(
             "confirmed_at": confirmed_at,
             "qc_done_at": req.qc_done_at,
             "lead_time_days": lead_time_days,
+            "total_invited": total_invited,
+            "submitted_count": submitted_count,
+            "pending_count": pending_count,
         })
 
     # UI status filter order (excludes legacy aliases and rejected)

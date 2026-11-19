@@ -86,6 +86,78 @@ def _apply_cc(payload: dict, cc: list[str]) -> dict:
     return payload
 
 
+async def get_procurement_manager_emails(db=None, for_user=None) -> list[str]:
+    """
+    Return active email addresses of all users with role UserRole.PROCUREMENT_MANAGER.
+    Used for routing CC copies of all procurement activity and notifications.
+    Supports explicit db session, inspection of for_user session, or fallback to AsyncSessionLocal.
+    """
+    try:
+        from app.auth.models import UserProfile, UserRole
+        from sqlalchemy import select
+        from sqlalchemy.ext.asyncio import AsyncSession
+        from sqlalchemy.orm import object_session
+        from sqlalchemy.util import greenlet_spawn
+
+        stmt = select(UserProfile.email).where(
+            UserProfile.role == UserRole.PROCUREMENT_MANAGER,
+            UserProfile.is_active == True,
+        )
+
+        if db is not None:
+            if isinstance(db, AsyncSession):
+                result = await db.execute(stmt)
+            else:
+                result = await greenlet_spawn(db.execute, stmt)
+            return [email.strip() for (email,) in result.all() if email and email.strip()]
+
+        if for_user is not None:
+            sync_s = object_session(for_user)
+            if sync_s is not None:
+                result = await greenlet_spawn(sync_s.execute, stmt)
+                return [email.strip() for (email,) in result.all() if email and email.strip()]
+
+        from app.database import AsyncSessionLocal
+        async with AsyncSessionLocal() as session:
+            result = await session.execute(stmt)
+            return [email.strip() for (email,) in result.all() if email and email.strip()]
+    except Exception as exc:
+        logger.warning("Could not load procurement manager emails: %s", exc)
+        return []
+
+
+async def resolve_cc_emails(
+    for_user=None,
+    base_ccs: list[str] | None = None,
+    db=None,
+) -> list[str]:
+    """
+    Resolve the final CC list for an email.
+    Starts with system-wide CCs.
+    If `for_user` is a Procurement Executive (role 'procurement' or is_procurement_executive=True),
+    automatically appends all active Procurement Manager email addresses
+    so the manager oversees all executive correspondence.
+    If `for_user` is a Procurement Manager, executives are NOT appended.
+    """
+    if base_ccs is None:
+        base_ccs = await get_cc_emails()
+
+    combined: list[str] = list(base_ccs)
+    seen_lower = {e.lower() for e in combined}
+
+    if for_user is not None:
+        role_str = str(for_user.role.value if hasattr(for_user.role, "value") else (for_user.role or "")).lower()
+        is_exec = (role_str == "procurement") or getattr(for_user, "is_procurement_executive", False)
+        if is_exec:
+            manager_emails = await get_procurement_manager_emails(db=db, for_user=for_user)
+            for m_email in manager_emails:
+                if m_email.lower() not in seen_lower:
+                    combined.append(m_email)
+                    seen_lower.add(m_email.lower())
+
+    return combined
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Batch sender
 # ──────────────────────────────────────────────────────────────────────────────
@@ -186,8 +258,9 @@ async def build_vendor_invitation(
     company_name: str | None = None,
     contact_person: str | None = None,
     requisition_ref: str = "",
+    for_user=None,
 ) -> dict:
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=for_user)
     salutation = _format_supplier_salutation(vendor_name, company_name, contact_person)
     cc_box = _format_recipient_cc_box(to, vendor_name, company_name, contact_person) if cc else ""
     footer = _email_footer()
@@ -222,6 +295,7 @@ async def build_decision_notification(
     company_name: str | None = None,
     contact_person: str | None = None,
     requisition_ref: str = "",
+    for_user=None,
 ) -> dict | None:
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
     salutation = _format_supplier_salutation(vendor_name, company_name, contact_person)
@@ -247,7 +321,7 @@ async def build_decision_notification(
     else:
         return None
 
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=for_user)
     return _apply_cc({
         "from": f"Wener Supplier Management <{settings.mail_from}>",
         "to": [to],
@@ -265,8 +339,9 @@ async def build_submission_notification(
     is_blind: bool = False,
     compare_url: str | None = None,
     requisition_ref: str = "",
+    officer_user=None,
 ) -> list[dict]:
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=officer_user)
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
     footer = _email_footer()
 
@@ -290,7 +365,7 @@ async def build_submission_notification(
     
     payloads = []
     
-    # 1. Primary email for the TO address (Procurement)
+    # 1. Primary email for Procurement (Officer + Manager CC)
     to_payload = {
         "from": f"Wener Supplier Management <{settings.mail_from}>",
         "to": [to],
@@ -298,19 +373,26 @@ async def build_submission_notification(
         "html": html,
     }
     
-    if pdf_bytes:
-        to_payload["attachments"] = [{"filename": f"Quotation_{vendor_name.replace(' ', '_')}.pdf", "content": list(pdf_bytes), "content_type": "application/pdf"}]
-        
     if not is_blind:
-        # If not blind, CC everyone on the same email
+        # Non-blind mode: attach PDF and CC everyone on the single email
+        if pdf_bytes:
+            to_payload["attachments"] = [{"filename": f"Quotation_{vendor_name.replace(' ', '_')}.pdf", "content": list(pdf_bytes), "content_type": "application/pdf"}]
         to_payload = _apply_cc(to_payload, cc)
         payloads.append(to_payload)
     else:
-        # If blind, do NOT attach CCs to the procurement email
+        # Blind mode:
+        # Neither Executive nor Manager may see prices in emails or attachments.
+        # But Manager is CC'd on the Executive's notification so the manager knows the executive was alerted.
+        manager_emails = await get_procurement_manager_emails(for_user=officer_user) if (
+            officer_user and getattr(officer_user, "is_procurement_executive", False)
+        ) else []
+        if manager_emails:
+            to_payload = _apply_cc(to_payload, manager_emails)
         payloads.append(to_payload)
         
-        # 2. Separate email for CCs (Management) so they get the PDF and recipient info
-        if cc:
+        # 2. Separate email for Top Management CCs (MD/Chairman) so they get the PDF with pricing
+        mgmt_ccs = await get_cc_emails()
+        if mgmt_ccs:
             cc_box = f"""
             <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:10px 14px; margin-bottom:16px; font-size:12px; color:#475569;">
               <strong>Submitted By:</strong> <strong>{vendor_name}</strong> &nbsp;|&nbsp; <strong>Requisition:</strong> {requisition_title}
@@ -318,7 +400,7 @@ async def build_submission_notification(
             """
             cc_payload = {
                 "from": f"Wener Supplier Management <{settings.mail_from}>",
-                "to": cc,
+                "to": mgmt_ccs,
                 "subject": f"{prefix}Management Copy: {requisition_title} - {vendor_name}",
                 "html": f"{cc_box}{html}",
             }
@@ -337,8 +419,9 @@ async def build_submission_confirmation(
     company_name: str | None = None,
     contact_person: str | None = None,
     requisition_ref: str = "",
+    for_user=None,
 ) -> dict:
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=for_user)
     salutation = _format_supplier_salutation(vendor_name, company_name, contact_person)
     cc_box = _format_recipient_cc_box(to, vendor_name, company_name, contact_person) if cc else ""
     footer = _email_footer()
@@ -376,9 +459,10 @@ async def build_work_order_email(
     company_name: str | None = None,
     contact_person: str | None = None,
     requisition_ref: str = "",
+    for_user=None,
 ) -> dict:
     """Work order email with PDF attachment sent to winning supplier + management CC."""
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=for_user)
     salutation = _format_supplier_salutation(supplier_name, company_name, contact_person)
     cc_box = _format_recipient_cc_box(to, supplier_name, company_name, contact_person) if cc else ""
     footer = _email_footer()
@@ -417,9 +501,10 @@ async def build_invoice_email(
     grand_total: float,
     pdf_bytes: bytes,
     requisition_ref: str = "",
+    for_user=None,
 ) -> dict:
     """Invoice email with PDF attachment sent to management CC on invoice finalization."""
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=for_user)
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
     cc_box = _format_recipient_cc_box(to, supplier_name) if cc else ""
     footer = _email_footer()
@@ -463,12 +548,13 @@ async def build_negotiation_invitation(
     company_name: str | None = None,
     contact_person: str | None = None,
     requisition_ref: str = "",
+    for_user=None,
 ) -> dict:
     """v2 negotiation invitation — clearly labeled as a revision request.
     
     Sent to shortlisted suppliers when management starts the negotiation round.
     """
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=for_user)
     salutation = _format_supplier_salutation(supplier_name, company_name, contact_person)
     cc_box = _format_recipient_cc_box(to, supplier_name, company_name, contact_person) if cc else ""
     footer = _email_footer()
@@ -506,9 +592,10 @@ async def build_negotiation_procurement_notification(
     requisition_ref: str,
     contacted_suppliers: list[str],
     requisition_url: str,
+    officer_user=None,
 ) -> dict:
     """Notify the procurement officer that negotiation requests have been dispatched to specific suppliers."""
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=officer_user)
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
     suppliers_list_html = "".join(f"<li><strong>{s}</strong></li>" for s in contacted_suppliers)
     footer = _email_footer()
@@ -542,9 +629,10 @@ async def build_rejection_notification(
     company_name: str | None = None,
     contact_person: str | None = None,
     requisition_ref: str = "",
+    for_user=None,
 ) -> dict:
     """Rejection notification sent to non-shortlisted suppliers after negotiation starts."""
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=for_user)
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
     salutation = _format_supplier_salutation(supplier_name, company_name, contact_person)
     cc_box = _format_recipient_cc_box(to, supplier_name, company_name, contact_person) if cc else ""
@@ -576,12 +664,13 @@ async def build_award_notification(
     company_name: str | None = None,
     contact_person: str | None = None,
     requisition_ref: str = "",
+    for_user=None,
 ) -> dict:
     """Award notification sent to winning supplier when management selects them.
     
     Informs the winner that they've been selected and to expect a Work Order.
     """
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=for_user)
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
     salutation = _format_supplier_salutation(supplier_name, company_name, contact_person)
     cc_box = _format_recipient_cc_box(to, supplier_name, company_name, contact_person) if cc else ""
@@ -613,8 +702,9 @@ async def build_cancellation_notification(
     company_name: str | None = None,
     contact_person: str | None = None,
     requisition_ref: str = "",
+    for_user=None,
 ) -> dict:
-    cc = await get_cc_emails()
+    cc = await resolve_cc_emails(for_user=for_user)
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
     salutation = _format_supplier_salutation(supplier_name, company_name, contact_person)
     cc_box = _format_recipient_cc_box(to, supplier_name, company_name, contact_person) if cc else ""
@@ -766,22 +856,3 @@ async def get_resend_health_data() -> dict:
             "rate_limit": None,
             "checked_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC"),
         }
-
-
-async def build_cancellation_notification(
-    to: str, supplier_name: str, requisition_title: str
-) -> dict:
-    cc = await get_cc_emails()
-    html = f'''
-    <h2>Update: Quotation Request Cancelled</h2>
-    <p>Dear {supplier_name},</p>
-    <p>This is to inform you that the Request for Quotation (RFQ) for <strong>{requisition_title}</strong> has been cancelled by our management team.</p>
-    <p>If you were preparing a quotation for this request, please do not submit it, as the submission link has been deactivated.</p>
-    <p>We apologize for any inconvenience this may cause and look forward to working with you on future opportunities.</p>
-    '''
-    return _apply_cc({
-        "from": f"Wener Supplier Management <{settings.mail_from}>",
-        "to": [to],
-        "subject": f"Update: RFQ Cancelled - {requisition_title}",
-        "html": html,
-    }, cc)

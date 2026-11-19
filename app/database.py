@@ -180,6 +180,18 @@ async def init_db() -> None:
                 """))
 
                 await conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS idx_user_profiles_username ON user_profiles(username)"))
+
+                # Auto-align existing Procurement Manager in production (Mizanur Rahman Sujon / procurement.wener@gmail.com)
+                # Chain-of-command accountability: blind to prices (can_view_quotations = False) until management finalizes,
+                # but has company-wide requisition visibility (can_view_all_requisitions = True) to oversee all executives.
+                await conn.execute(text("""
+                    UPDATE user_profiles
+                    SET role = 'procurement_manager',
+                        can_view_quotations = FALSE,
+                        can_view_all_requisitions = TRUE
+                    WHERE email = 'procurement.wener@gmail.com'
+                      AND role = 'procurement'
+                """))
             except Exception as e:
                 logger.warning("user_profiles migration error: %s", e)
 
@@ -339,6 +351,18 @@ async def init_db() -> None:
                 """))
 
                 await conn.execute(text("CREATE UNIQUE INDEX IF NOT EXISTS idx_user_profiles_username ON user_profiles(username)"))
+
+                # Auto-align existing Procurement Manager in production (Mizanur Rahman Sujon / procurement.wener@gmail.com)
+                # Chain-of-command accountability: blind to prices (can_view_quotations = False) until management finalizes,
+                # but has company-wide requisition visibility (can_view_all_requisitions = True) to oversee all executives.
+                await conn.execute(text("""
+                    UPDATE user_profiles
+                    SET role = 'procurement_manager',
+                        can_view_quotations = FALSE,
+                        can_view_all_requisitions = TRUE
+                    WHERE email = 'procurement.wener@gmail.com'
+                      AND role = 'procurement'
+                """))
             except Exception as e:
                 logger.warning("user_profiles SQLite backfill error: %s", e)
 

@@ -5,68 +5,174 @@
 {% block nav_quotations_icon %}text-brand-600{% endblock %}
 {% block nav_quotations_label %}text-brand-600 font-semibold{% endblock %}
 {% block content %}
-<div class="slide-up">
+<div class="slide-up max-w-5xl mx-auto space-y-4">
 
-    <div class="mb-4">
-        <h1 class="text-xl font-bold text-slate-900">Quotation Inbox</h1>
-        <p class="text-xs text-slate-400 mt-0.5">Track incoming supplier responses</p>
+    <!-- INBOX HEADER -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white p-4 sm:p-5 rounded-2xl border border-slate-200 shadow-2xs">
+        <div>
+            <div class="flex items-center gap-2">
+                <h1 class="text-lg sm:text-xl font-bold text-slate-900">Quotation Status Inbox</h1>
+                <span class="px-2.5 py-0.5 text-[11px] font-bold rounded-full bg-brand-50 text-brand-700 border border-brand-200">
+                    Live Response Tracking
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5">
+                Monitor supplier quotation submission progress and follow up with pending vendors.
+            </p>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="/requisitions" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition">
+                &larr; Requisitions List
+            </a>
+        </div>
     </div>
 
     {% if requisitions %}
-    <div class="space-y-3">
+    <div class="space-y-4">
         {% for req in requisitions %}
-        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        {% set submitted_links = req.vendor_links | selectattr('status', 'equalto', 'submitted') | list %}
+        {% set total_links = req.vendor_links | length %}
+        {% set pending_count = total_links - submitted_links | length %}
+        <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs transition hover:border-slate-300">
 
-{% from "components/status_badge.html" import render_status_badge %}
+            {% from "components/status_badge.html" import render_status_badge %}
             <!-- REQ HEADER -->
-            <div class="px-4 py-3.5 border-b border-slate-100">
-                <div class="flex items-center justify-between gap-2">
-                    <a href="/requisitions/{{ req.id }}" class="font-bold text-sm text-slate-900 hover:text-brand-600 transition truncate min-w-0">{{ req.title }}</a>
-                    {{ render_status_badge(req.status) }}
+            <div class="px-4 py-3.5 bg-slate-50/70 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-mono text-xs font-bold text-brand-700 bg-white px-2 py-0.5 rounded border border-slate-200">
+                            {{ req.reference_code }}
+                        </span>
+                        <a href="/requisitions/{{ req.id }}" class="font-bold text-sm text-slate-900 hover:text-brand-600 transition truncate min-w-0">
+                            {{ req.title }}
+                        </a>
+                        {{ render_status_badge(req.status) }}
+                    </div>
+                    <div class="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-2">
+                        {% if req.creator %}<span>Created by <strong class="text-slate-600">{{ req.creator.full_name }}</strong></span> · {% endif %}
+                        <span>{{ req.quantity | qty_format }} {{ req.unit or '' }}</span>
+                    </div>
                 </div>
-                <p class="text-xs text-slate-400 mt-0.5">{{ req.quantity | qty_format }} {{ req.unit or '' }}</p>
-            </div>
 
+                <!-- Response progress pill -->
+                <div class="shrink-0 flex items-center gap-2">
+                    {% if total_links > 0 %}
+                        {% if pending_count > 0 %}
+                        <span class="inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-xl bg-amber-50 text-amber-800 border border-amber-200">
+                            <span class="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span>
+                            {{ submitted_links|length }}/{{ total_links }} Submitted · {{ pending_count }} Awaiting Response
+                        </span>
+                        {% else %}
+                        <span class="inline-flex items-center gap-1 text-xs font-bold px-3 py-1 rounded-xl bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                            ✓ All {{ total_links }} Quotes Received
+                        </span>
+                        {% endif %}
+                    {% else %}
+                        <span class="text-xs text-slate-400 italic">No suppliers invited yet</span>
+                    {% endif %}
+                </div>
+            </div>
 
             <!-- VENDOR ROWS -->
             {% if req.vendor_links %}
-            <div class="divide-y divide-slate-50">
+            <div class="divide-y divide-slate-100">
                 {% for link in req.vendor_links %}
-                <div class="flex items-center justify-between px-4 py-3 hover:bg-slate-50 transition min-h-[52px]">
-                    <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-2 h-2 rounded-full shrink-0 {% if link.quotation %}bg-emerald-400{% else %}bg-slate-300{% endif %}"></div>
-                        <span class="text-sm text-slate-800 font-medium truncate">{{ link.vendor.company_name }}</span>
+                {% set has_submitted = (link.status == 'submitted' or link.quotation) %}
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 sm:px-4 hover:bg-slate-50/80 transition gap-2.5">
+                    <div class="flex items-start sm:items-center gap-3 min-w-0">
+                        <div class="w-2.5 h-2.5 rounded-full shrink-0 mt-1 sm:mt-0 {% if has_submitted %}bg-emerald-500 ring-4 ring-emerald-100{% else %}bg-amber-400 ring-4 ring-amber-100{% endif %}"></div>
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="text-sm text-slate-900 font-bold truncate">{{ link.vendor.company_name }}</span>
+                                {% if has_submitted %}
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                    ✓ Submitted
+                                </span>
+                                {% else %}
+                                <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                    ⏳ Pending Response
+                                </span>
+                                {% endif %}
+                            </div>
+                            <!-- Contact Details for follow up -->
+                            <div class="text-xs text-slate-500 mt-0.5 flex flex-wrap items-center gap-2">
+                                {% if link.vendor.contact_person %}
+                                <span>{{ link.vendor.contact_person }}</span>
+                                {% endif %}
+                                {% if link.vendor.phone %}
+                                <span>· <a href="tel:{{ link.vendor.phone }}" class="text-brand-600 font-mono font-semibold hover:underline">📞 {{ link.vendor.phone }}</a></span>
+                                {% endif %}
+                                {% if link.vendor.contact_email %}
+                                <span class="text-slate-400 hidden sm:inline">· {{ link.vendor.contact_email }}</span>
+                                {% endif %}
+                            </div>
+                        </div>
                     </div>
-                    {% if link.quotation %}
-                    <a href="/quotations/detail/{{ link.id }}" class="shrink-0 ml-2 text-xs font-semibold text-brand-600 bg-brand-50 hover:bg-brand-100 px-3 py-1.5 rounded-lg border border-brand-100 transition flex items-center gap-1 min-h-[36px]">
-                        View <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
-                    </a>
-                    {% else %}
-                    <span class="shrink-0 text-[11px] text-slate-400 font-medium ml-2">Pending</span>
-                    {% endif %}
+
+                    <!-- Action buttons -->
+                    <div class="shrink-0 flex items-center gap-2 self-end sm:self-center">
+                        {% if has_submitted %}
+                            {% if user and user.can_see_quotes %}
+                            <a href="/quotations/detail/{{ link.id }}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 transition min-h-[36px]">
+                                View Details &rarr;
+                            </a>
+                            {% else %}
+                            <span class="text-[11px] font-medium text-slate-500 italic bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200">
+                                Status: Received
+                            </span>
+                            {% endif %}
+                        {% else %}
+                            <a href="/requisitions/{{ req.id }}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-200 transition min-h-[36px]" title="Contact supplier or reshare quotation link">
+                                Follow Up &rarr;
+                            </a>
+                        {% endif %}
+                    </div>
                 </div>
                 {% endfor %}
+            </div>
+            {% else %}
+            <div class="p-6 text-center text-xs text-slate-400">
+                No suppliers invited to this requisition yet. <a href="/requisitions/{{ req.id }}" class="text-brand-600 font-bold hover:underline">Invite suppliers &rarr;</a>
             </div>
             {% endif %}
 
             <!-- FOOTER -->
-            <div class="px-4 py-3 bg-slate-50 border-t border-slate-100">
-                <a href="/quotations/compare/{{ req.id }}" class="text-xs font-semibold text-brand-600 hover:text-brand-700 flex items-center gap-1">
-                    Compare All Quotations
-                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+            <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs">
+                {% if user and user.can_see_quotes %}
+                <a href="/quotations/compare/{{ req.id }}" class="font-bold text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1">
+                    📊 Compare All Quotations
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
                 </a>
+                {% else %}
+                <a href="/requisitions/{{ req.id }}" class="font-bold text-brand-600 hover:text-brand-700 inline-flex items-center gap-1">
+                    📋 Manage Requisition &amp; Contact Suppliers
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/></svg>
+                </a>
+                {% endif %}
+
+                <span class="text-[11px] text-slate-400">
+                    {{ req.created_at | format_date_bst('%b %d, %Y') }}
+                </span>
             </div>
         </div>
         {% endfor %}
     </div>
 
     {% else %}
-    <div class="bg-white rounded-2xl border border-slate-200 p-14 text-center shadow-sm">
-        <div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
-            <svg class="w-7 h-7 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+    <div class="bg-white rounded-2xl border border-slate-200 p-12 text-center shadow-2xs">
+        <div class="w-14 h-14 rounded-2xl bg-brand-50 text-brand-600 flex items-center justify-center mx-auto mb-3">
+            <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
         </div>
-        <p class="text-sm font-semibold text-slate-900 mb-1">No quotations yet</p>
-        <p class="text-xs text-slate-400">Quotations appear here once suppliers respond</p>
+        <h2 class="text-base font-bold text-slate-900 mb-1">No Active Quotations to Track</h2>
+        <p class="text-xs text-slate-400 max-w-sm mx-auto">
+            Requisitions will appear here as soon as suppliers are invited so you can monitor responses and follow up with pending vendors.
+        </p>
+        <div class="mt-4">
+            <a href="/requisitions" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-brand-600 text-white hover:bg-brand-700 transition shadow-xs">
+                View Requisitions
+            </a>
+        </div>
     </div>
     {% endif %}
 

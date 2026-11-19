@@ -84,9 +84,17 @@
                     <label class="flex flex-col p-3 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-brand-400 cursor-pointer transition">
                         <div class="flex items-center gap-2 mb-1">
                             <input type="radio" name="role" value="procurement" checked onchange="applyNewUserRole('procurement')" class="text-brand-600 focus:ring-brand-500">
-                            <span class="text-xs font-bold text-slate-900">Procurement Officer</span>
+                            <span class="text-xs font-bold text-slate-900">Procurement Executive</span>
                         </div>
-                        <span class="text-[11px] text-slate-500 italic pl-5">Creates requisitions, invites suppliers, manages RFQs. By default has blind pricing unless granted quotation view.</span>
+                        <span class="text-[11px] text-slate-500 italic pl-5">Creates requisitions, invites suppliers, manages RFQs. Operational officer whose notifications and activity are CC'd to the Procurement Manager.</span>
+                    </label>
+
+                    <label class="flex flex-col p-3 rounded-xl border border-slate-200 bg-indigo-50/40 hover:bg-white hover:border-indigo-400 cursor-pointer transition">
+                        <div class="flex items-center gap-2 mb-1">
+                            <input type="radio" name="role" value="procurement_manager" onchange="applyNewUserRole('procurement_manager')" class="text-indigo-600 focus:ring-indigo-500">
+                            <span class="text-xs font-bold text-indigo-950">Procurement Manager</span>
+                        </div>
+                        <span class="text-[11px] text-slate-500 italic pl-5">Supervises procurement operations and holds executives accountable. Automatically CC'd on all emails sent to and generated for Procurement Executives. Subject to blind pricing until management finalizes decisions.</span>
                     </label>
 
                     <label class="flex flex-col p-3 rounded-xl border border-slate-200 bg-slate-50/60 hover:bg-white hover:border-brand-400 cursor-pointer transition">
@@ -212,7 +220,7 @@
                 <!-- User Card Header -->
                 <div class="flex items-start justify-between gap-3 mb-3">
                     <div class="flex items-center gap-3 min-w-0">
-                        <div class="w-12 h-12 rounded-2xl {% if target.is_active %}bg-brand-50 border border-brand-200/80 text-brand-700{% else %}bg-slate-100 border border-slate-200 text-slate-400{% endif %} flex items-center justify-center font-black text-sm shrink-0 shadow-xs">
+                        <div class="w-12 h-12 rounded-2xl {% if role_str == 'procurement_manager' %}bg-indigo-50 border border-indigo-200/80 text-indigo-700{% elif target.is_active %}bg-brand-50 border border-brand-200/80 text-brand-700{% else %}bg-slate-100 border border-slate-200 text-slate-400{% endif %} flex items-center justify-center font-black text-sm shrink-0 shadow-xs">
                             {{ target.full_name[:2] | upper }}
                         </div>
                         <div class="min-w-0">
@@ -230,8 +238,10 @@
                                 *Operations Manager*
                                 {% elif role_str == 'qc_receiver' %}
                                 *QC &amp; Delivery Receiver*
+                                {% elif role_str == 'procurement_manager' %}
+                                <span class="text-indigo-700 font-bold not-italic">🛡️ Procurement Manager</span>
                                 {% else %}
-                                *Procurement Specialist*
+                                *Procurement Executive* <!-- *Procurement Specialist* -->
                                 {% endif %}
                             </div>
                         </div>
@@ -359,9 +369,17 @@
                     <label class="flex flex-col p-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-brand-400 cursor-pointer transition">
                         <div class="flex items-center gap-2 mb-1">
                             <input type="radio" name="role" value="procurement" id="role-procurement" onchange="applyEditRoleDefaults('procurement')" class="text-brand-600 focus:ring-brand-500">
-                            <span class="text-xs font-bold text-slate-900">Procurement Officer</span>
+                            <span class="text-xs font-bold text-slate-900">Procurement Executive</span>
                         </div>
-                        <span class="text-[11px] text-slate-500 italic pl-5">Creates requisitions, invites suppliers, manages RFQs. By default has blind pricing unless granted quotation view.</span>
+                        <span class="text-[11px] text-slate-500 italic pl-5">Creates requisitions, invites suppliers, manages RFQs. Operational officer whose notifications and activity are CC'd to the Procurement Manager.</span>
+                    </label>
+
+                    <label class="flex flex-col p-3 rounded-xl border border-indigo-200 bg-indigo-50/40 hover:bg-white hover:border-indigo-400 cursor-pointer transition">
+                        <div class="flex items-center gap-2 mb-1">
+                            <input type="radio" name="role" value="procurement_manager" id="role-procurement_manager" onchange="applyEditRoleDefaults('procurement_manager')" class="text-indigo-600 focus:ring-indigo-500">
+                            <span class="text-xs font-bold text-indigo-950">Procurement Manager</span>
+                        </div>
+                        <span class="text-[11px] text-slate-500 italic pl-5">Supervises procurement operations and holds executives accountable. Automatically CC'd on all emails sent to and generated for Procurement Executives. Subject to blind pricing until management finalizes decisions.</span>
                     </label>
 
                     <label class="flex flex-col p-3 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white hover:border-brand-400 cursor-pointer transition">
@@ -601,6 +619,14 @@ function applyNewUserRole(role) {
         audit.checked = false;
         users.checked = false;
         settings.checked = false;
+    } else if (role === 'procurement_manager') {
+        viewAll.checked = true;
+        viewQuotes.checked = false;
+        doQc.checked = false;
+        isMgmt.checked = false;
+        audit.checked = false;
+        users.checked = false;
+        settings.checked = false;
     } else if (role === 'qc_receiver') {
         viewAll.checked = true;
         viewQuotes.checked = false;
@@ -677,6 +703,11 @@ function applyEditRoleDefaults(role) {
         doQc.checked = true;
         isMgmt.checked = false;
         // Keep existing menu flags or default to false
+    } else if (role === 'procurement_manager') {
+        viewAll.checked = true;
+        viewQuotes.checked = false;
+        doQc.checked = false;
+        isMgmt.checked = false;
     } else if (role === 'qc_receiver') {
         viewAll.checked = true;
         viewQuotes.checked = false;
