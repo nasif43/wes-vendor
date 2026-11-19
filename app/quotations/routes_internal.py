@@ -1,3 +1,6 @@
+import math
+from typing import Any, Optional
+
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
@@ -269,6 +272,133 @@ async def forward_quotation_to_cc(
 
 
 
+def _safe_float(val: Any) -> float | None:
+    """Safely convert strings, Decimals, or numbers with commas/scientific notation to float."""
+    if val is None or val == "":
+        return None
+    try:
+        clean = str(val).replace(",", "").strip()
+        v = float(clean)
+        if math.isnan(v) or math.isinf(v):
+            return None
+        return v
+    except (ValueError, TypeError):
+        return None
+
+
+def get_entry_total_price(entry: Any, req_qty: float = 1.0) -> float:
+    """
+    Calculate the total offer price for a vendor entry or quotation link.
+    Supports fallback keys in form_data:
+    - 'total_price', 'total', 'grand_total'
+    - 'unit_price', 'price', 'rate'
+    - 'items' list with per-item 'price', 'unit_price', 'qty', 'total_price'
+    - 'quoted_quantity', 'qty', 'quantity'
+    Returns float('inf') if no valid positive price can be resolved.
+    """
+    if not entry:
+        return float("inf")
+
+    # 1. Resolve link, quotation, form_data, and quoted_quantity
+    link = None
+    quotation = None
+    fd = None
+    quoted_qty = None
+
+    if isinstance(entry, dict):
+        link = entry.get("active") or entry.get("link")
+        quotation = getattr(link, "quotation", None) if link else entry.get("quotation")
+        if quotation:
+            fd = getattr(quotation, "form_data", None)
+            quoted_qty = getattr(quotation, "quoted_quantity", None)
+        else:
+            fd = entry.get("form_data")
+            quoted_qty = entry.get("quoted_quantity")
+            if fd is None and (
+                "total_price" in entry
+                or "grand_total" in entry
+                or "total" in entry
+                or "unit_price" in entry
+                or "price" in entry
+                or "items" in entry
+            ):
+                fd = entry
+    elif isinstance(getattr(entry, "form_data", None), dict):  # e.g. Quotation
+        quotation = entry
+        fd = entry.form_data
+        quoted_qty = getattr(entry, "quoted_quantity", None)
+    elif hasattr(entry, "quotation") and getattr(entry, "quotation", None) is not None:  # e.g. RequisitionVendor
+        link = entry
+        quotation = entry.quotation
+        if quotation:
+            fd = getattr(quotation, "form_data", None)
+            quoted_qty = getattr(quotation, "quoted_quantity", None)
+
+    if not isinstance(fd, dict):
+        return float("inf")
+
+    # 2. Check top-level explicit total price keys first
+    for tot_key in ("total_price", "grand_total", "total"):
+        tot_val = _safe_float(fd.get(tot_key))
+        if tot_val is not None and tot_val > 0:
+            return tot_val
+
+    # 3. Check itemized line items
+    items = fd.get("items")
+    if items and isinstance(items, list):
+        # In vendor_form.html, hidden #price is set to the grand total by JS
+        raw_price = _safe_float(fd.get("price"))
+        if raw_price is not None and raw_price > 0:
+            return raw_price
+
+        # Fallback: compute sum of item subtotals (unit_price * qty or total_price)
+        total = 0.0
+        has_val = False
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            item_tot = _safe_float(it.get("total_price")) or _safe_float(it.get("total"))
+            if item_tot is not None and item_tot > 0:
+                total += item_tot
+                has_val = True
+            else:
+                unit_p = (
+                    _safe_float(it.get("unit_price"))
+                    or _safe_float(it.get("price"))
+                    or _safe_float(it.get("rate"))
+                )
+                if unit_p is not None and unit_p > 0:
+                    it_qty = _safe_float(it.get("qty")) or _safe_float(it.get("quantity"))
+                    qty = it_qty if it_qty is not None and it_qty > 0 else 1.0
+                    total += unit_p * qty
+                    has_val = True
+
+        if has_val and total > 0:
+            return total
+        return float("inf")
+
+    # 4. Single-item quote: resolve unit price and quantity
+    unit_price = (
+        _safe_float(fd.get("unit_price"))
+        or _safe_float(fd.get("price"))
+        or _safe_float(fd.get("rate"))
+    )
+    if unit_price is not None and unit_price > 0:
+        # Resolve quantity
+        q_val = (
+            _safe_float(quoted_qty)
+            or _safe_float(fd.get("quoted_quantity"))
+            or _safe_float(fd.get("qty"))
+            or _safe_float(fd.get("quantity"))
+        )
+        effective_qty = q_val if q_val is not None and q_val > 0 else (req_qty if req_qty > 0 else 1.0)
+        return unit_price * effective_qty
+
+    return float("inf")
+
+
+
+
 @router.get("/compare/{req_id}", response_class=HTMLResponse)
 async def compare_quotations(
     request: Request,
@@ -336,45 +466,6 @@ async def compare_quotations(
         ]
         return max(dates) if dates else None
 
-    def get_entry_total_price(entry, req_qty: float = 1.0) -> float:
-        link = entry.get("active")
-        if not link or not link.quotation:
-            return float("inf")
-        fd = link.quotation.form_data or {}
-        items = fd.get("items") or []
-        if items:
-            raw = fd.get("price")
-            if raw is not None:
-                try:
-                    v = float(raw)
-                    if v > 0:
-                        return v
-                except (ValueError, TypeError):
-                    pass
-            total = 0.0
-            has_val = False
-            for it in items:
-                try:
-                    p = float(it.get("price", 0))
-                    total += p
-                    has_val = True
-                except (ValueError, TypeError):
-                    pass
-            if has_val and total > 0:
-                return total
-            return float("inf")
-        else:
-            raw = fd.get("price")
-            if raw is not None:
-                try:
-                    unit_price = float(raw)
-                    quoted_qty = link.quotation.quoted_quantity
-                    qty = float(quoted_qty) if quoted_qty is not None and float(quoted_qty) > 0 else req_qty
-                    return unit_price * qty
-                except (ValueError, TypeError):
-                    pass
-        return float("inf")
-
     req_qty = float(req.quantity or 1.0)
     req_items = req.items or []
 
@@ -397,39 +488,73 @@ async def compare_quotations(
             if link and link.shortlisted_items:
                 sorted_si = sorted(link.shortlisted_items, key=lambda x: x.item_index)
                 for si, q_item in zip(sorted_si, q_items):
-                    try:
-                        u_p = float(q_item.get("price") or 0)
-                        q_q = float(q_item.get("qty") or 0)
-                    except (ValueError, TypeError):
-                        u_p, q_q = 0.0, 0.0
+                    u_p = (
+                        _safe_float(q_item.get("unit_price"))
+                        or _safe_float(q_item.get("price"))
+                        or _safe_float(q_item.get("rate"))
+                        or 0.0
+                    )
+                    q_q = (
+                        _safe_float(q_item.get("qty"))
+                        or _safe_float(q_item.get("quantity"))
+                        or 0.0
+                    )
+                    item_tot = _safe_float(q_item.get("total_price")) or _safe_float(q_item.get("total"))
+                    total = item_tot if (item_tot is not None and item_tot > 0) else (u_p * (q_q or 1.0))
                     item_map[si.item_index] = {
                         "unit_price": u_p,
                         "qty": q_q,
-                        "total": u_p * (q_q or 1.0),
+                        "total": total,
                     }
             else:
                 for idx, q_item in enumerate(q_items):
-                    try:
-                        u_p = float(q_item.get("price") or 0)
-                        q_q = float(q_item.get("qty") or 0)
-                    except (ValueError, TypeError):
-                        u_p, q_q = 0.0, 0.0
+                    u_p = (
+                        _safe_float(q_item.get("unit_price"))
+                        or _safe_float(q_item.get("price"))
+                        or _safe_float(q_item.get("rate"))
+                        or 0.0
+                    )
+                    q_q = (
+                        _safe_float(q_item.get("qty"))
+                        or _safe_float(q_item.get("quantity"))
+                        or 0.0
+                    )
+                    item_tot = _safe_float(q_item.get("total_price")) or _safe_float(q_item.get("total"))
+                    total = item_tot if (item_tot is not None and item_tot > 0) else (u_p * (q_q or 1.0))
                     item_map[idx] = {
                         "unit_price": u_p,
                         "qty": q_q,
-                        "total": u_p * (q_q or 1.0),
+                        "total": total,
                     }
-        elif fd.get("price") is not None:
-            try:
-                u_p = float(fd.get("price") or 0)
-                quoted_q = link.quotation.quoted_quantity if (link and link.quotation) else None
-                q_q = float(quoted_q) if quoted_q is not None and float(quoted_q) > 0 else req_qty
-            except (ValueError, TypeError):
-                u_p, q_q = 0.0, req_qty
+        elif (
+            fd.get("price") is not None
+            or fd.get("unit_price") is not None
+            or fd.get("total_price") is not None
+            or fd.get("grand_total") is not None
+            or fd.get("total") is not None
+        ):
+            quoted_q = _safe_float(link.quotation.quoted_quantity) if (link and link.quotation) else None
+            q_q = (
+                quoted_q
+                if quoted_q is not None and quoted_q > 0
+                else (_safe_float(fd.get("qty")) or _safe_float(fd.get("quantity")) or req_qty)
+            )
+            u_p = (
+                _safe_float(fd.get("unit_price"))
+                or _safe_float(fd.get("price"))
+                or _safe_float(fd.get("rate"))
+            )
+            tot = _safe_float(fd.get("total_price")) or _safe_float(fd.get("grand_total")) or _safe_float(fd.get("total"))
+            if u_p is not None and u_p > 0:
+                tot = u_p * q_q
+            elif tot is not None and tot > 0:
+                u_p = tot / q_q if q_q > 0 else tot
+            else:
+                u_p, tot = 0.0, 0.0
             item_map[0] = {
-                "unit_price": u_p,
+                "unit_price": u_p or 0.0,
                 "qty": q_q,
-                "total": u_p * q_q,
+                "total": tot or 0.0,
             }
         entry["item_map"] = item_map
 

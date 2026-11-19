@@ -12,7 +12,7 @@
     body { background: white !important; color: black !important; font-size: 8.5pt !important; }
     .no-print, header, nav, footer, #mobile-nav, .tab-bar { display: none !important; }
     .print-only { display: block !important; }
-    table { width: 100% !important; border-collapse: collapse !important; border: 1.5px solid #0f172a !important; }
+    #excel-requisitions-table, table { display: table !important; width: 100% !important; border-collapse: collapse !important; border: 1.5px solid #0f172a !important; }
     th { background-color: #f1f5f9 !important; border: 1px solid #334155 !important; padding: 5px 6px !important; }
     td { border: 1px solid #64748b !important; padding: 5px 6px !important; }
 }
@@ -48,9 +48,9 @@
                 </p>
             </div>
 
-            <div class="flex items-center gap-2.5">
+            <div class="flex flex-wrap items-center gap-2.5">
                 <button type="button" onclick="window.print()"
-                        class="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
+                        class="min-h-[44px] inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
                     <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                     🖨️ Print Register (A4)
                 </button>
@@ -59,12 +59,12 @@
                 {% if user and (user.is_management or user.role == 'admin') %}
                 <div class="inline-flex p-1 bg-slate-200/80 rounded-xl border border-slate-200">
                     <button type="button" onclick="switchView('table')" id="btn-view-table"
-                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-xs bg-white text-slate-900">
+                        class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-xs bg-white text-slate-900">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 10h16M4 14h16M4 18h16"/></svg>
                         Table
                     </button>
                     <button type="button" onclick="switchView('kanban')" id="btn-view-kanban"
-                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900">
+                        class="min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2"/></svg>
                         Kanban Board
                     </button>
@@ -72,7 +72,7 @@
                 {% endif %}
 
                 {% if not user or user.can_create_requisitions %}
-                <a href="/requisitions/new" class="bg-brand-600 text-white h-9 px-4 rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-xs flex items-center gap-1.5 active:scale-95 shrink-0">
+                <a href="/requisitions/new" class="min-h-[44px] bg-brand-600 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-xs flex items-center gap-1.5 active:scale-95 shrink-0">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                     New Requisition
                 </a>
@@ -81,17 +81,17 @@
         </div>
 
         <!-- SEARCH / SORT / FILTER BAR -->
-        <form method="get" action="/requisitions" class="flex flex-wrap items-center gap-2.5">
+        <form method="get" action="/requisitions" class="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-2.5">
             <!-- Search -->
-            <div class="relative flex-1 min-w-[200px] max-w-sm">
-                <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <div class="relative flex-1 min-w-[200px]">
+                <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                 <input type="text" name="search" value="{{ search or '' }}" placeholder="Search by title or ID (e.g. REQ-04A7E919)…"
-                    class="w-full pl-9 pr-4 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
+                    class="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white min-h-[44px]">
             </div>
 
             <!-- Status filter -->
             <select name="status_filter" onchange="this.form.submit()"
-                class="text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white text-slate-600 font-medium">
+                class="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white text-slate-600 font-medium min-h-[44px]">
                 <option value="">All statuses</option>
                 {% for s in ui_status_list %}
                 <option value="{{ s.value }}" {% if status_filter == s.value %}selected{% endif %}>{{ s.value.replace('_', ' ').title() }}</option>
@@ -100,7 +100,7 @@
 
             <!-- Sort -->
             <select name="sort" onchange="this.form.submit()"
-                class="text-sm border border-slate-200 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white text-slate-600 font-medium">
+                class="text-sm border border-slate-200 rounded-xl px-3 py-2.5 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white text-slate-600 font-medium min-h-[44px]">
                 <option value="created_desc" {% if sort == 'created_desc' %}selected{% endif %}>Newest created ↓</option>
                 <option value="created_asc" {% if sort == 'created_asc' %}selected{% endif %}>Oldest created ↑</option>
                 <option value="updated_desc" {% if sort == 'updated_desc' %}selected{% endif %}>Recently updated ↓</option>
@@ -113,9 +113,10 @@
     </div>
 
     {% if items %}
-    <!-- 1. EXCEL TABULAR VIEW CONTAINER -->
+    <!-- 1. EXCEL TABULAR VIEW & MOBILE PIPELINE CARDS CONTAINER -->
     <div id="view-container-table" class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-        <div class="overflow-x-auto">
+        <!-- Desktop Table (Hidden on Mobile) -->
+        <div class="hidden md:block overflow-x-auto">
             <table class="w-full text-left border-collapse min-w-[1050px]" id="excel-requisitions-table">
                 <thead>
                     <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider select-none">
@@ -211,6 +212,88 @@
                 </tbody>
             </table>
         </div>
+
+        <!-- Mobile Pipeline Cards (Visible on Mobile Only) -->
+        <div class="block md:hidden no-print space-y-3 p-3 bg-slate-50/50">
+            {% for item in items %}
+            {% set req = item.req %}
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+                <!-- Card Header: Ref Code & Status Badge -->
+                <div class="flex items-center justify-between gap-2">
+                    <span class="font-mono text-xs font-bold text-brand-700 bg-brand-50 px-2.5 py-1 rounded-lg border border-brand-200">
+                        {{ req.reference_code }}
+                    </span>
+                    <span class="inline-block text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider
+                        {% if item.stage == 'draft' %}bg-slate-100 text-slate-700 border border-slate-300
+                        {% elif item.stage == 'new' %}bg-sky-100 text-sky-800 border border-sky-300
+                        {% elif item.stage == 'in_progress' %}bg-amber-100 text-amber-800 border border-amber-300
+                        {% elif item.stage == 'negotiating' %}bg-orange-100 text-orange-800 border border-orange-300
+                        {% elif item.stage == 'awarded' %}bg-indigo-100 text-indigo-800 border border-indigo-300
+                        {% elif item.stage in ('work_order_issued', 'submitted') %}bg-purple-100 text-purple-800 border border-purple-300
+                        {% elif item.stage in ('receiving', 'received') %}bg-teal-100 text-teal-800 border border-teal-300
+                        {% elif item.stage == 'closed' %}bg-emerald-100 text-emerald-800 border border-emerald-300
+                        {% elif item.stage in ('cancelled', 'rejected') %}bg-rose-100 text-rose-800 border border-rose-300{% endif %}">
+                        {% if item.stage == 'draft' %}Draft
+                        {% elif item.stage == 'new' %}RFQ / Tender
+                        {% elif item.stage == 'in_progress' %}Quotation
+                        {% elif item.stage == 'negotiating' %}Negotiating (v2)
+                        {% elif item.stage == 'awarded' %}Awarded
+                        {% elif item.stage in ('work_order_issued', 'submitted') %}WO Issued
+                        {% elif item.stage in ('receiving', 'received') %}Receiving
+                        {% elif item.stage == 'closed' %}Closed
+                        {% elif item.stage in ('cancelled', 'rejected') %}Cancelled{% endif %}
+                    </span>
+                </div>
+
+                <!-- Card Body: Title & Meta -->
+                <div>
+                    <a href="/requisitions/{{ req.id }}" class="font-bold text-slate-900 text-sm leading-snug hover:text-brand-600 transition block">
+                        {{ req.title }}
+                    </a>
+                    <div class="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-1.5">
+                        {% if req.creator %}<span>By {{ req.creator.full_name }}</span> · {% endif %}
+                        <span>{{ req.created_at | format_date_bst('%b %d, %Y') }}</span>
+                    </div>
+                </div>
+
+                <!-- Line Items Summary & Total Qty -->
+                <div class="bg-slate-50 rounded-xl p-3 border border-slate-100 flex items-center justify-between text-xs">
+                    <div class="min-w-0 pr-2">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Items Summary</span>
+                        <div class="font-medium text-slate-700 truncate">
+                            {% if req.items %}
+                                {{ req.items|length }} Item(s): {% for itm in req.items[:2] %}{{ itm.name }}{% if not loop.last %}, {% endif %}{% endfor %}{% if req.items|length > 2 %}...{% endif %}
+                            {% else %}
+                                {{ req.item_description or 'Single line item' }}
+                            {% endif %}
+                        </div>
+                    </div>
+                    <div class="shrink-0 text-right">
+                        <span class="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Total Qty</span>
+                        <span class="font-mono font-bold text-brand-700 text-sm">{{ req.quantity | qty_format }} <span class="text-[10px] font-normal text-slate-500">{{ req.unit or '' }}</span></span>
+                    </div>
+                </div>
+
+                <!-- Card Actions (44px touch targets) -->
+                <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
+                    <a href="/requisitions/{{ req.id }}" class="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs transition active:scale-95 border border-brand-200">
+                        📄 Open Worksheet
+                    </a>
+                    {% if user and user.can_see_quotes and (item.stage in ('in_progress', 'negotiating', 'awarded') or (req.vendor_links and req.vendor_links|selectattr('status', 'equalto', 'submitted')|list|length > 0)) %}
+                    <a href="/quotations/compare/{{ req.id }}" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs border border-indigo-200 transition active:scale-95" title="Compare Quotations">
+                        <svg class="w-3.5 h-3.5 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+                        <span>Compare Quotations</span>
+                    </a>
+                    {% endif %}
+                    {% if user and user.can_perform_qc and item.stage in ('submitted', 'received') %}
+                    <a href="/requisitions/{{ req.id }}/receive?qc=1" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition active:scale-95">
+                        ✅ QC
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+            {% endfor %}
+        </div>
     </div>
 
     <!-- 2. KANBAN BOARD CONTAINER -->
@@ -239,220 +322,196 @@
                         </div>
                     </a>
                     {% else %}
-                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No drafts</div>
+                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No draft orders</div>
                     {% endfor %}
                 </div>
             </div>
 
-            <!-- COLUMN 2: NEW (RFQ SENT) -->
-            <div class="bg-blue-50/50 rounded-2xl p-3 border border-blue-200/50 flex flex-col min-h-[500px]">
+            <!-- COLUMN 2: NEW / RFQ -->
+            <div class="bg-sky-50/60 rounded-2xl p-3 border border-sky-100 flex flex-col min-h-[500px]">
                 <div class="flex items-center justify-between px-2 py-1.5 mb-3">
-                    <span class="text-xs font-extrabold text-blue-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-blue-500"></span> New
+                    <span class="text-xs font-extrabold text-sky-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-sky-500"></span> RFQ / Tender
                     </span>
-                    <span class="text-xs font-bold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-full">
+                    <span class="text-xs font-bold text-sky-600 bg-sky-100 px-2 py-0.5 rounded-full">
                         {{ items | selectattr("stage", "equalto", "new") | list | length }}
                     </span>
                 </div>
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage == 'new' %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-blue-200/80 hover:border-blue-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-sky-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
-                        <div class="text-[11px] font-medium text-slate-500 mb-2 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }}</div>
-                        <div class="inline-block text-[10px] font-bold text-blue-700 bg-blue-50 px-2 py-0.5 rounded mb-2 border border-blue-200/50">
-                            {{ req.vendor_links | length }} supplier(s) invited
-                        </div>
+                        <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
-                            <span>RFQ Invited</span>
-                            <span class="font-bold text-blue-600">Quoting</span>
+                            <span>Suppliers Invited</span>
+                            <span class="font-bold text-sky-700">{{ req.vendor_links|length }}</span>
                         </div>
                     </a>
                     {% else %}
-                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No new RFQs</div>
+                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No open tenders</div>
                     {% endfor %}
                 </div>
             </div>
 
-            <!-- COLUMN 3: IN PROGRESS (QUOTES UNDER REVIEW) -->
-            <div class="bg-amber-50/50 rounded-2xl p-3 border border-amber-200/50 flex flex-col min-h-[500px]">
+            <!-- COLUMN 3: QUOTATION IN PROGRESS -->
+            <div class="bg-amber-50/60 rounded-2xl p-3 border border-amber-100 flex flex-col min-h-[500px]">
                 <div class="flex items-center justify-between px-2 py-1.5 mb-3">
                     <span class="text-xs font-extrabold text-amber-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-amber-500"></span> In Progress
+                        <span class="w-2 h-2 rounded-full bg-amber-500"></span> Quotation
                     </span>
-                    <span class="text-xs font-bold text-amber-700 bg-amber-100/80 px-2 py-0.5 rounded-full">
+                    <span class="text-xs font-bold text-amber-600 bg-amber-100 px-2 py-0.5 rounded-full">
                         {{ items | selectattr("stage", "equalto", "in_progress") | list | length }}
                     </span>
                 </div>
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage == 'in_progress' %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-amber-200/80 hover:border-amber-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-amber-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
-                        <div class="text-[11px] font-medium text-slate-500 mb-2 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }}</div>
-                        <div class="inline-block text-[10px] font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded mb-2 border border-amber-200/50">
-                            Quotes under review
-                        </div>
+                        <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
-                            <span>Supplier selection</span>
-                            <span class="font-bold text-amber-600">Pending</span>
+                            <span>Quotes In</span>
+                            <span class="font-bold text-amber-700 font-mono">{{ req.vendor_links | selectattr('status', 'equalto', 'submitted') | list | length }} / {{ req.vendor_links|length }}</span>
                         </div>
                     </a>
                     {% else %}
-                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No orders in progress</div>
+                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No active quotes</div>
                     {% endfor %}
                 </div>
             </div>
 
-            <!-- COLUMN 4: SUBMITTED (VENDOR SELECTED / DECISION APPROVED) -->
-            <div class="bg-purple-50/50 rounded-2xl p-3 border border-purple-200/50 flex flex-col min-h-[500px]">
+            <!-- COLUMN 4: NEGOTIATING (ROUND 2 / V2) -->
+            <div class="bg-orange-50/60 rounded-2xl p-3 border border-orange-100 flex flex-col min-h-[500px]">
+                <div class="flex items-center justify-between px-2 py-1.5 mb-3">
+                    <span class="text-xs font-extrabold text-orange-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-orange-500"></span> Negotiating (v2)
+                    </span>
+                    <span class="text-xs font-bold text-orange-600 bg-orange-100 px-2 py-0.5 rounded-full">
+                        {{ items | selectattr("stage", "equalto", "negotiating") | list | length }}
+                    </span>
+                </div>
+                <div class="space-y-3 flex-1 overflow-y-auto">
+                    {% for item in items if item.stage == 'negotiating' %}
+                    {% set req = item.req %}
+                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-orange-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                        <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
+                        <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
+                        <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
+                            <span>v2 Links</span>
+                            <span class="font-bold text-orange-700 font-mono">{{ req.vendor_links | selectattr('negotiation_version', 'equalto', 2) | list | length }} Active</span>
+                        </div>
+                    </a>
+                    {% else %}
+                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No negotiations in progress</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- COLUMN 5: AWARDED -->
+            <div class="bg-indigo-50/60 rounded-2xl p-3 border border-indigo-100 flex flex-col min-h-[500px]">
+                <div class="flex items-center justify-between px-2 py-1.5 mb-3">
+                    <span class="text-xs font-extrabold text-indigo-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span> Awarded
+                    </span>
+                    <span class="text-xs font-bold text-indigo-600 bg-indigo-100 px-2 py-0.5 rounded-full">
+                        {{ items | selectattr("stage", "equalto", "awarded") | list | length }}
+                    </span>
+                </div>
+                <div class="space-y-3 flex-1 overflow-y-auto">
+                    {% for item in items if item.stage == 'awarded' %}
+                    {% set req = item.req %}
+                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-indigo-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                        <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
+                        <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
+                        <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
+                            <span>Confirmed</span>
+                            <span class="font-bold text-indigo-700">{{ item.confirmed_at | format_date_bst('%b %d') if item.confirmed_at else 'Awarded' }}</span>
+                        </div>
+                    </a>
+                    {% else %}
+                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No awarded orders</div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- COLUMN 6: WORK ORDER ISSUED / SUBMITTED -->
+            <div class="bg-purple-50/60 rounded-2xl p-3 border border-purple-100 flex flex-col min-h-[500px]">
                 <div class="flex items-center justify-between px-2 py-1.5 mb-3">
                     <span class="text-xs font-extrabold text-purple-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-purple-500"></span> Submitted
+                        <span class="w-2 h-2 rounded-full bg-purple-500"></span> WO Issued
                     </span>
-                    <span class="text-xs font-bold text-purple-700 bg-purple-100/80 px-2 py-0.5 rounded-full">
-                        {{ items | selectattr("stage", "equalto", "submitted") | list | length }}
+                    <span class="text-xs font-bold text-purple-600 bg-purple-100 px-2 py-0.5 rounded-full">
+                        {{ items | selectattr("stage", "in", ["work_order_issued", "submitted"]) | list | length }}
                     </span>
                 </div>
                 <div class="space-y-3 flex-1 overflow-y-auto">
-                    {% for item in items if item.stage == 'submitted' %}
+                    {% for item in items if item.stage in ('work_order_issued', 'submitted') %}
                     {% set req = item.req %}
-                    <div class="bg-white rounded-xl p-3.5 border border-purple-200/80 hover:border-purple-400 hover:shadow-md transition">
-                        <a href="/requisitions/{{ req.id }}" class="block active:scale-[0.98]">
-                            <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
-                            <div class="text-[11px] font-medium text-slate-500 mb-2 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }}</div>
-                            {% if item.confirmed_at %}
-                            <div class="inline-block text-[10px] font-bold text-purple-800 bg-purple-50 px-2 py-0.5 rounded mb-2 border border-purple-200/60">
-                                Confirmed on {{ item.confirmed_at | format_date_bst('%b %d, %Y') }}
-                            </div>
-                            {% endif %}
-                            <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
-                                <span>Supplier selected</span>
-                                <span class="font-bold text-purple-600">PO Placed</span>
-                            </div>
-                        </a>
-                        {% if user and user.can_perform_qc %}
-                        <div class="grid grid-cols-2 gap-1.5 mt-2.5 pt-2 border-t border-slate-100">
-                            <a href="/requisitions/{{ req.id }}/receive"
-                               class="text-[11px] font-bold py-1 px-2 rounded-lg bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white transition text-center flex items-center justify-center gap-1 shadow-2xs">
-                                🚚 Receive
-                            </a>
-                            <a href="/requisitions/{{ req.id }}/receive?qc=1"
-                               class="text-[11px] font-bold py-1 px-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white transition text-center flex items-center justify-center gap-1 shadow-2xs">
-                                ✅ Do QC
-                            </a>
+                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-purple-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                        <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
+                        <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
+                        <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
+                            <span>Status</span>
+                            <span class="font-bold text-purple-700">WO Active</span>
                         </div>
-                        {% endif %}
-                    </div>
+                    </a>
                     {% else %}
-                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No submitted orders</div>
+                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No active work orders</div>
                     {% endfor %}
                 </div>
             </div>
 
-            <!-- COLUMN 5: RECEIVED (DELIVERY RECEIVED, AWAITING QC) -->
-            <div class="bg-sky-50/50 rounded-2xl p-3 border border-sky-200/50 flex flex-col min-h-[500px]">
+            <!-- COLUMN 7: RECEIVING & QC -->
+            <div class="bg-teal-50/60 rounded-2xl p-3 border border-teal-100 flex flex-col min-h-[500px]">
                 <div class="flex items-center justify-between px-2 py-1.5 mb-3">
-                    <span class="text-xs font-extrabold text-sky-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-sky-500"></span> Received
+                    <span class="text-xs font-extrabold text-teal-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-teal-500"></span> Receiving
                     </span>
-                    <span class="text-xs font-bold text-sky-700 bg-sky-100/80 px-2 py-0.5 rounded-full">
-                        {{ items | selectattr("stage", "equalto", "received") | list | length }}
+                    <span class="text-xs font-bold text-teal-600 bg-teal-100 px-2 py-0.5 rounded-full">
+                        {{ items | selectattr("stage", "in", ["receiving", "received"]) | list | length }}
                     </span>
                 </div>
                 <div class="space-y-3 flex-1 overflow-y-auto">
-                    {% for item in items if item.stage == 'received' %}
+                    {% for item in items if item.stage in ('receiving', 'received') %}
                     {% set req = item.req %}
-                    <div class="bg-white rounded-xl p-3.5 border border-sky-200/80 hover:border-sky-400 hover:shadow-md transition">
-                        <a href="/requisitions/{{ req.id }}" class="block active:scale-[0.98]">
-                            <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
-                            <div class="text-[11px] font-medium text-slate-500 mb-2 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }}</div>
-                            <div class="inline-block text-[10px] font-bold text-sky-800 bg-sky-50 px-2 py-0.5 rounded mb-2 border border-sky-200/60">
-                                Delivery Arrived
-                            </div>
-                            <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
-                                <span>Pending QC</span>
-                                <span class="font-bold text-sky-600">Inspection</span>
-                            </div>
-                        </a>
-                        {% if user and user.can_perform_qc %}
-                        <div class="mt-2.5 pt-2 border-t border-slate-100">
-                            <a href="/requisitions/{{ req.id }}/receive?qc=1"
-                               class="w-full text-[11px] font-bold py-1 px-2 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 transition text-center flex items-center justify-center gap-1 shadow-2xs">
-                                ✅ Perform QC Inspection
-                            </a>
+                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-teal-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                        <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
+                        <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
+                        <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
+                            <span>QC Status</span>
+                            <span class="font-bold text-teal-700">{{ 'Verified' if req.qc_done else 'Awaiting QC' }}</span>
                         </div>
-                        {% endif %}
-                    </div>
+                    </a>
                     {% else %}
-                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No received items</div>
+                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No orders in receiving</div>
                     {% endfor %}
                 </div>
             </div>
 
-            <!-- COLUMN 6: CLOSED (QC DONE) -->
-            <div class="bg-blue-50/50 rounded-2xl p-3 border border-blue-200/50 flex flex-col min-h-[500px]">
+            <!-- COLUMN 8: CLOSED / ARCHIVED -->
+            <div class="bg-emerald-50/60 rounded-2xl p-3 border border-emerald-100 flex flex-col min-h-[500px]">
                 <div class="flex items-center justify-between px-2 py-1.5 mb-3">
-                    <span class="text-xs font-extrabold text-blue-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-blue-500"></span> Closed
+                    <span class="text-xs font-extrabold text-emerald-800 uppercase tracking-wider flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Closed
                     </span>
-                    <span class="text-xs font-bold text-blue-700 bg-blue-100/80 px-2 py-0.5 rounded-full">
+                    <span class="text-xs font-bold text-emerald-600 bg-emerald-100 px-2 py-0.5 rounded-full">
                         {{ items | selectattr("stage", "equalto", "closed") | list | length }}
                     </span>
                 </div>
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage == 'closed' %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-blue-200/80 hover:border-blue-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-emerald-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
-                        <div class="text-[11px] font-medium text-slate-500 mb-2 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }}</div>
-                        
-                        {% if item.qc_done_at %}
-                        <div class="text-[10px] font-bold text-blue-800 bg-blue-50 px-2 py-0.5 rounded mb-1.5 border border-blue-200/60 block truncate">
-                            QC done on {{ item.qc_done_at | format_date_bst('%b %d, %Y') }}
-                        </div>
-                        {% endif %}
-
-                        {% if item.lead_time_days is not none %}
-                        <div class="text-[10px] font-bold text-purple-700 bg-purple-50 px-2 py-0.5 rounded mb-2 border border-purple-200/60 inline-block">
-                            ⏱️ Lead Time: {{ item.lead_time_days }} days
-                        </div>
-                        {% endif %}
-
+                        <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
-                            <span>QC Passed</span>
-                            <span class="font-bold text-blue-600">✓ Closed</span>
+                            <span>Completed</span>
+                            <span class="font-bold text-emerald-700">Archived</span>
                         </div>
                     </a>
                     {% else %}
                     <div class="text-center py-8 text-xs text-slate-400 font-medium">No closed orders</div>
-                    {% endfor %}
-                </div>
-            </div>
-
-            <!-- COLUMN 7: CANCELLED -->
-            <div class="bg-rose-50/50 rounded-2xl p-3 border border-rose-200/50 flex flex-col min-h-[500px]">
-                <div class="flex items-center justify-between px-2 py-1.5 mb-3">
-                    <span class="text-xs font-extrabold text-rose-800 uppercase tracking-wider flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-rose-500"></span> Cancelled
-                    </span>
-                    <span class="text-xs font-bold text-rose-700 bg-rose-100/80 px-2 py-0.5 rounded-full">
-                        {{ items | selectattr("stage", "in", ["cancelled", "rejected"]) | list | length }}
-                    </span>
-                </div>
-                <div class="space-y-3 flex-1 overflow-y-auto">
-                    {% for item in items if item.stage in ('cancelled', 'rejected') %}
-                    {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-rose-200/80 hover:border-rose-400 hover:shadow-md transition active:scale-[0.98]">
-                        <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
-                        <div class="text-[11px] font-medium text-slate-500 mb-2 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }}</div>
-                        <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
-                            <span>Status</span>
-                            <span class="font-bold text-rose-600">Cancelled</span>
-                        </div>
-                    </a>
-                    {% else %}
-                    <div class="text-center py-8 text-xs text-slate-400 font-medium">No cancelled orders</div>
                     {% endfor %}
                 </div>
             </div>
@@ -467,7 +526,7 @@
         </div>
         <p class="text-sm font-bold text-slate-900 mb-1">No requisitions created yet</p>
         <p class="text-xs text-slate-400 mb-5">Start by creating your first procurement requisition.</p>
-        <a href="/requisitions/new" class="inline-flex items-center gap-2 bg-brand-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-brand-700 transition shadow-xs">
+        <a href="/requisitions/new" class="min-h-[44px] inline-flex items-center gap-2 bg-brand-600 text-white px-5 py-2.5 rounded-xl text-sm font-bold hover:bg-brand-700 transition shadow-xs">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
             Create Requisition
         </a>
@@ -479,10 +538,10 @@
         <p class="text-xs text-slate-500 font-medium">Page {{ page }} of {{ total_pages }}</p>
         <div class="flex items-center gap-2">
             {% if page > 1 %}
-            <a href="?page={{ page - 1 }}&view={{ view }}&sort={{ sort }}&search={{ search }}&status_filter={{ status_filter }}" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Previous</a>
+            <a href="?page={{ page - 1 }}&view={{ view }}&sort={{ sort }}&search={{ search }}&status_filter={{ status_filter }}" class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Previous</a>
             {% endif %}
             {% if page < total_pages %}
-            <a href="?page={{ page + 1 }}&view={{ view }}&sort={{ sort }}&search={{ search }}&status_filter={{ status_filter }}" class="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Next</a>
+            <a href="?page={{ page + 1 }}&view={{ view }}&sort={{ sort }}&search={{ search }}&status_filter={{ status_filter }}" class="min-h-[44px] inline-flex items-center px-3.5 py-2 rounded-lg border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">Next</a>
             {% endif %}
         </div>
     </div>
@@ -501,14 +560,14 @@ function switchView(viewName) {
         tableContainer.classList.add('hidden');
         kanbanContainer.classList.remove('hidden');
 
-        if (btnKanban) btnKanban.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-xs bg-white text-slate-900';
-        if (btnTable) btnTable.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
+        if (btnKanban) btnKanban.className = 'min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-xs bg-white text-slate-900';
+        if (btnTable) btnTable.className = 'min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
     } else {
         if (kanbanContainer) kanbanContainer.classList.add('hidden');
         tableContainer.classList.remove('hidden');
 
-        if (btnTable) btnTable.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-xs bg-white text-slate-900';
-        if (btnKanban) btnKanban.className = 'px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
+        if (btnTable) btnTable.className = 'min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-xs bg-white text-slate-900';
+        if (btnKanban) btnKanban.className = 'min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
     }
 }
 

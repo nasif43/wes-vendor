@@ -6,7 +6,7 @@
 <div class="slide-up max-w-7xl mx-auto pb-8">
 
     <!-- HEADER & ACTION BAR -->
-    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 mb-6">
         <div>
             <h1 class="text-xl font-bold text-slate-900 flex items-center gap-2">
                 💵 Cash Purchases
@@ -16,13 +16,15 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-3">
-            <div class="hidden sm:flex items-center gap-2 px-3 py-1.5 bg-emerald-50 border border-emerald-200/80 rounded-xl text-emerald-800" title="{{ total_amount_sum | in_words }}">
+        <div class="flex items-center justify-between sm:justify-end gap-2.5 sm:gap-3 flex-wrap sm:flex-nowrap">
+            <!-- Total Filtered Pill: Unhidden on mobile with responsive text -->
+            <div class="flex items-center gap-2 px-3 py-2 bg-emerald-50 border border-emerald-200/80 rounded-xl text-emerald-800" title="{{ total_amount_sum | in_words }}">
                 <span class="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">Total Filtered:</span>
-                <span class="font-mono font-bold text-xs">BDT {{ total_amount_sum | money_inr }}</span>
+                <span class="font-mono font-bold text-xs sm:text-sm">BDT {{ total_amount_sum | money_inr }}</span>
             </div>
 
-            <a href="/cash-purchases/new" class="bg-brand-600 text-white h-9 px-4 rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-xs flex items-center gap-1.5 active:scale-95 shrink-0">
+            <!-- New Cash Purchase: 44px+ touch-friendly button -->
+            <a href="/cash-purchases/new" class="min-h-[44px] bg-brand-600 text-white px-4 rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-xs flex items-center justify-center gap-1.5 active:scale-95 shrink-0">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                 New Cash Purchase
             </a>
@@ -30,8 +32,35 @@
     </div>
 
     <!-- FILTER / SEARCH ACCORDION TOOLBAR -->
-    <div class="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-xs">
-        <form method="get" action="/cash-purchases" class="space-y-3">
+    <details class="bg-white rounded-2xl border border-slate-200 p-4 mb-6 shadow-xs group"
+             id="cash-purchases-filter-accordion"
+             {% if search or date_from or date_to or amount_min or amount_max or vendor_id or created_by %}open{% endif %}>
+        <!-- Mobile Accordion Trigger (Hidden on Desktop) -->
+        <summary class="flex md:hidden items-center justify-between cursor-pointer list-none select-none text-xs font-bold text-slate-800 focus:outline-none min-h-[44px]">
+            <div class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                <span>Filter &amp; Search Ledger</span>
+                {% if search or date_from or date_to or amount_min or amount_max or vendor_id or created_by %}
+                <span class="px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[10px] font-bold border border-brand-200">Active</span>
+                {% endif %}
+            </div>
+            <span class="text-slate-400 group-open:rotate-180 transition-transform duration-200">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7-7 7-7"/></svg>
+            </span>
+        </summary>
+
+        <!-- Desktop Header Label (Hidden on Mobile) -->
+        <div class="hidden md:flex items-center justify-between text-xs font-bold text-slate-800 mb-3 pb-2 border-b border-slate-100">
+            <span class="flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                Filter &amp; Search Ledger
+            </span>
+            {% if search or date_from or date_to or amount_min or amount_max or vendor_id or created_by %}
+            <span class="px-2.5 py-0.5 rounded-full bg-brand-50 text-brand-700 text-[11px] font-bold border border-brand-200">Filters Applied</span>
+            {% endif %}
+        </div>
+
+        <form method="get" action="/cash-purchases" class="space-y-3 pt-3 md:pt-0 mt-3 md:mt-0 border-t md:border-t-0 border-slate-100">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <!-- Search text -->
                 <div>
@@ -39,7 +68,7 @@
                     <div class="relative">
                         <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                         <input type="text" name="search" value="{{ search or '' }}" placeholder="Title, Ref #, Memo #, Store…"
-                               class="w-full pl-9 pr-3 py-1.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
+                               class="w-full pl-9 pr-3 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
                     </div>
                 </div>
 
@@ -48,9 +77,9 @@
                     <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Purchase Date Range</label>
                     <div class="grid grid-cols-2 gap-1.5">
                         <input type="date" name="date_from" value="{{ date_from or '' }}" placeholder="From"
-                               class="w-full px-2 py-1.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 bg-slate-50 focus:bg-white">
+                               class="w-full px-2 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 bg-slate-50 focus:bg-white">
                         <input type="date" name="date_to" value="{{ date_to or '' }}" placeholder="To"
-                               class="w-full px-2 py-1.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 bg-slate-50 focus:bg-white">
+                               class="w-full px-2 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 bg-slate-50 focus:bg-white">
                     </div>
                 </div>
 
@@ -59,16 +88,16 @@
                     <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Amount Range (BDT)</label>
                     <div class="grid grid-cols-2 gap-1.5">
                         <input type="number" step="0.01" name="amount_min" value="{{ amount_min or '' }}" placeholder="Min ৳"
-                               class="w-full px-2 py-1.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 bg-slate-50 focus:bg-white">
+                               class="w-full px-2 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 bg-slate-50 focus:bg-white">
                         <input type="number" step="0.01" name="amount_max" value="{{ amount_max or '' }}" placeholder="Max ৳"
-                               class="w-full px-2 py-1.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 bg-slate-50 focus:bg-white">
+                               class="w-full px-2 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 bg-slate-50 focus:bg-white">
                     </div>
                 </div>
 
                 <!-- Supplier Filter -->
                 <div>
                     <label class="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1">Supplier / Store</label>
-                    <select name="vendor_id" class="w-full px-3 py-1.5 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 bg-slate-50 focus:bg-white text-slate-700">
+                    <select name="vendor_id" class="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 bg-slate-50 focus:bg-white text-slate-700">
                         <option value="">All registered suppliers</option>
                         {% for v in all_vendors %}
                         <option value="{{ v.id }}" {% if vendor_id == v.id %}selected{% endif %}>{{ v.company_name }}</option>
@@ -84,7 +113,7 @@
                     <!-- Created by filter -->
                     <div class="flex items-center gap-1.5 text-xs text-slate-500">
                         <span class="font-semibold text-slate-700">Officer:</span>
-                        <select name="created_by" class="px-2.5 py-1 border border-slate-200 rounded-lg text-xs bg-slate-50 text-slate-700">
+                        <select name="created_by" class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-slate-50 text-slate-700">
                             <option value="">All officers</option>
                             {% for u in all_users %}
                             <option value="{{ u.id }}" {% if created_by == u.id %}selected{% endif %}>{{ u.full_name }}</option>
@@ -96,7 +125,7 @@
                     <!-- Sorting -->
                     <div class="flex items-center gap-1.5 text-xs text-slate-500">
                         <span class="font-semibold text-slate-700">Sort:</span>
-                        <select name="sort" class="px-2.5 py-1 border border-slate-200 rounded-lg text-xs bg-slate-50 text-slate-700">
+                        <select name="sort" class="px-2.5 py-1.5 border border-slate-200 rounded-lg text-xs bg-slate-50 text-slate-700">
                             <option value="purchase_date_desc" {% if sort == 'purchase_date_desc' %}selected{% endif %}>Purchase Date (Newest first)</option>
                             <option value="purchase_date_asc" {% if sort == 'purchase_date_asc' %}selected{% endif %}>Purchase Date (Oldest first)</option>
                             <option value="amount_desc" {% if sort == 'amount_desc' %}selected{% endif %}>Amount (Highest first)</option>
@@ -106,21 +135,23 @@
                     </div>
                 </div>
 
-                <div class="flex items-center gap-2">
-                    <a href="/cash-purchases" class="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition active:scale-95">
+                <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+                    <a href="/cash-purchases" class="min-h-[44px] px-3.5 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-100 transition active:scale-95 flex items-center justify-center">
                         Reset Filters
                     </a>
-                    <button type="submit" class="px-4 py-1.5 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition active:scale-95 shadow-xs">
+                    <button type="submit" class="min-h-[44px] px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition active:scale-95 shadow-xs flex items-center justify-center">
                         Apply Filters
                     </button>
                 </div>
             </div>
         </form>
-    </div>
+    </details>
 
-    <!-- MAIN PURCHASES TABLE -->
+    <!-- MAIN PURCHASES: DUAL-VIEW (DESKTOP TABLE & MOBILE CARDS) -->
     {% if purchases %}
-    <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+    
+    <!-- 1. DESKTOP 8-COLUMN TABLE (Preserved at hidden md:block) -->
+    <div class="hidden md:block bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
         <div class="overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
                 <thead>
@@ -211,7 +242,7 @@
             </table>
         </div>
 
-        <!-- PAGINATION BAR -->
+        <!-- Desktop Pagination Bar -->
         {% if total_pages > 1 %}
         <div class="px-4 py-3 bg-slate-50/60 border-t border-slate-200 flex items-center justify-between text-xs text-slate-500">
             <span>Showing {{ purchases | length }} of {{ total_count }} purchases</span>
@@ -224,6 +255,118 @@
                 {% if page < total_pages %}
                 <a href="?page={{ page + 1 }}&search={{ search }}&date_from={{ date_from }}&date_to={{ date_to }}&amount_min={{ amount_min }}&amount_max={{ amount_max }}&vendor_id={{ vendor_id }}&created_by={{ created_by }}&sort={{ sort }}"
                    class="px-2.5 py-1 bg-white border border-slate-200 rounded-lg hover:bg-slate-100 transition">Next</a>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- 2. MOBILE COMPANION CARD VIEW (block md:hidden) -->
+    <div class="block md:hidden space-y-3">
+        {% for p in purchases %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs hover:border-slate-300 transition cursor-pointer active:scale-[0.99]"
+             onclick="if(!event.target.closest('a, button, form')) window.location='/cash-purchases/{{ p.id }}';">
+            <!-- Card Header: Ref # Pill, Purchase Date, and BDT Amount in bold -->
+            <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-slate-100">
+                <div class="flex flex-col gap-1">
+                    <span class="font-mono font-bold text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 border border-slate-200/80 inline-flex items-center gap-1 w-fit">
+                        {{ p.reference_number }}
+                    </span>
+                    <span class="text-[11px] text-slate-500 font-medium flex items-center gap-1 mt-0.5">
+                        <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                        {{ p.purchase_date.strftime('%d %b %Y') }}
+                    </span>
+                </div>
+                <div class="text-right">
+                    <span class="text-[10px] uppercase tracking-wider font-bold text-emerald-600 block">Amount</span>
+                    <span class="font-mono font-bold text-base text-slate-900 block" title="{{ p.amount | in_words }}">
+                        BDT {{ p.amount | money_inr }}
+                    </span>
+                </div>
+            </div>
+
+            <!-- Card Body: Title / Purpose and Supplier / Store -->
+            <div class="py-2.5 space-y-1.5">
+                <div>
+                    <a href="/cash-purchases/{{ p.id }}" class="text-sm font-bold text-slate-900 hover:text-brand-600 transition line-clamp-2">
+                        {{ p.title }}
+                    </a>
+                    {% if p.receipt_number %}
+                    <span class="inline-block text-[10px] font-mono font-normal text-slate-400 mt-0.5">Memo: #{{ p.receipt_number }}</span>
+                    {% endif %}
+                </div>
+
+                <div class="flex items-center gap-1.5 text-xs text-slate-600">
+                    <span class="text-slate-400 font-medium">Store:</span>
+                    {% if p.vendor %}
+                        <span class="font-semibold text-slate-800 truncate">{{ p.vendor.company_name }}</span>
+                    {% elif p.supplier_name %}
+                        <span class="font-semibold text-slate-800 truncate">{{ p.supplier_name }}</span>
+                    {% else %}
+                        <span class="text-slate-400 italic">Unspecified</span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- Card Footer: Slip Status Pill, Logged By, and 44px+ Touch-Friendly Actions -->
+            <div class="pt-2.5 border-t border-slate-100 flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2">
+                    <!-- Physical Slip Badge -->
+                    {% if p.receipt_url %}
+                        <a href="{{ p.receipt_url }}" target="_blank" onclick="event.stopPropagation()" class="min-h-[36px] inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200/80 hover:bg-emerald-100 transition active:scale-95 font-semibold text-[11px]">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                            View Slip
+                        </a>
+                    {% else %}
+                        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-50 text-red-700 border border-red-200 font-semibold text-[11px]">
+                            Missing Slip
+                        </span>
+                    {% endif %}
+
+                    <!-- Logged By -->
+                    <span class="text-[11px] text-slate-500 truncate max-w-[120px]">
+                        by <span class="font-medium text-slate-700">{{ p.creator.full_name if p.creator else 'Unknown' }}</span>
+                    </span>
+                </div>
+
+                <!-- 44px+ Touch-Friendly Action Buttons -->
+                <div class="inline-flex items-center gap-2 justify-end" onclick="event.stopPropagation()">
+                    <a href="/cash-purchases/{{ p.id }}" class="min-w-[44px] min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition active:scale-95 text-xs flex items-center justify-center">
+                        View
+                    </a>
+                    {% if user and (user.has_management_authority or user.role == 'admin' or p.created_by == user.id) %}
+                    <a href="/cash-purchases/{{ p.id }}/edit" class="min-w-[44px] min-h-[44px] px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl font-bold transition active:scale-95 text-xs flex items-center justify-center">
+                        Edit
+                    </a>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+        {% endfor %}
+
+        <!-- Mobile Pagination Bar -->
+        {% if total_pages > 1 %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex flex-col gap-3 text-xs text-slate-500">
+            <div class="text-center font-medium">
+                Showing {{ purchases | length }} of {{ total_count }} purchases
+            </div>
+            <div class="flex items-center justify-between gap-2">
+                {% if page > 1 %}
+                <a href="?page={{ page - 1 }}&search={{ search }}&date_from={{ date_from }}&date_to={{ date_to }}&amount_min={{ amount_min }}&amount_max={{ amount_max }}&vendor_id={{ vendor_id }}&created_by={{ created_by }}&sort={{ sort }}"
+                   class="min-h-[44px] px-4 py-2 bg-white border border-slate-200 rounded-xl font-semibold text-slate-700 hover:bg-slate-100 transition active:scale-95 flex items-center justify-center">
+                   &larr; Prev
+                </a>
+                {% else %}
+                <div></div>
+                {% endif %}
+                <span class="px-2 font-bold text-slate-800">Page {{ page }} of {{ total_pages }}</span>
+                {% if page < total_pages %}
+                <a href="?page={{ page + 1 }}&search={{ search }}&date_from={{ date_from }}&date_to={{ date_to }}&amount_min={{ amount_min }}&amount_max={{ amount_max }}&vendor_id={{ vendor_id }}&created_by={{ created_by }}&sort={{ sort }}"
+                   class="min-h-[44px] px-4 py-2 bg-white border border-slate-200 rounded-xl font-semibold text-slate-700 hover:bg-slate-100 transition active:scale-95 flex items-center justify-center">
+                   Next &rarr;
+                </a>
+                {% else %}
+                <div></div>
                 {% endif %}
             </div>
         </div>
@@ -246,11 +389,11 @@
         </p>
         <div class="flex items-center justify-center gap-3">
             {% if search or date_from or date_to or amount_min or amount_max or vendor_id or created_by %}
-            <a href="/cash-purchases" class="px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
+            <a href="/cash-purchases" class="min-h-[44px] px-4 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 hover:bg-slate-50 transition flex items-center justify-center">
                 Reset Filters
             </a>
             {% endif %}
-            <a href="/cash-purchases/new" class="px-4 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-xs">
+            <a href="/cash-purchases/new" class="min-h-[44px] px-4 py-2 bg-brand-600 text-white rounded-xl text-xs font-bold hover:bg-brand-700 transition shadow-xs flex items-center justify-center">
                 + Record New Cash Purchase
             </a>
         </div>
@@ -258,4 +401,12 @@
     {% endif %}
 
 </div>
+
+<script>
+// Automatically ensure accordion is open on desktop viewports (>= 768px)
+if (window.innerWidth >= 768) {
+    const acc = document.getElementById('cash-purchases-filter-accordion');
+    if (acc) acc.open = true;
+}
+</script>
 {% endblock %}

@@ -135,6 +135,12 @@ async def health():
     return {"status": "ok"}
 
 
+@app.get("/q/{token}", include_in_schema=False)
+async def short_quote_redirect(token: str):
+    """Short URL redirect for supplier quotation submission links."""
+    return RedirectResponse(url=f"/vendor-quote/{token}", status_code=307)
+
+
 @app.get("/resend-health")
 async def resend_health(request: Request):
     from app.email.resend import get_resend_health_data

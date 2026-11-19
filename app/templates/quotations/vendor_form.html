@@ -51,7 +51,7 @@
         {% endif %}
     </div>
 
-    <form method="post" action="/vendor-quote/{{ token }}" enctype="multipart/form-data" class="space-y-3" id="quoteForm">
+    <form method="post" action="/vendor-quote/{{ token }}" enctype="multipart/form-data" class="space-y-4" id="quoteForm">
 
         <!-- TEMPORARY VENDOR CONTACT INFO -->
         {% if vendor.is_temporary %}
@@ -61,26 +61,26 @@
                 <label class="block text-xs font-semibold text-blue-200 uppercase tracking-wider mb-1.5"
                        data-i18n-bn="প্রতিষ্ঠানের নাম *" data-i18n-en="Company Name *">প্রতিষ্ঠানের নাম *</label>
                 <input type="text" name="company_name" required
-                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition">
+                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition min-h-[44px]">
             </div>
             <div>
                 <label class="block text-xs font-semibold text-blue-200 uppercase tracking-wider mb-1.5"
                        data-i18n-bn="যোগাযোগকারী ব্যক্তি *" data-i18n-en="Contact Person *">যোগাযোগকারী ব্যক্তি *</label>
                 <input type="text" name="contact_person" required
-                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition">
+                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition min-h-[44px]">
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                     <label class="block text-xs font-semibold text-blue-200 uppercase tracking-wider mb-1.5"
                            data-i18n-bn="মোবাইল / ফোন *" data-i18n-en="Phone *">মোবাইল / ফোন *</label>
                     <input type="tel" name="phone" required
-                        class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition">
+                        class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition min-h-[44px]">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-blue-200 uppercase tracking-wider mb-1.5"
                            data-i18n-bn="ইমেইল *" data-i18n-en="Email *">ইমেইল *</label>
                     <input type="email" name="contact_email" required
-                        class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition">
+                        class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition min-h-[44px]">
                 </div>
             </div>
         </div>
@@ -90,102 +90,178 @@
         <!-- Currency is locked globally to BDT -->
         <input type="hidden" name="currency" value="BDT">
 
-        <!-- FORM FIELDS -->
+        <!-- FORM FIELDS: RESPONSIVE ITEM CARDS OR SINGLE ITEM FALLBACK -->
         <div id="form-fields" class="space-y-4">
             {% set items_to_show = supplier_items if supplier_items is not none else (req.items if req and req.items else []) %}
             {% if items_to_show %}
-            <div class="bg-white border border-slate-300 shadow-sm overflow-hidden" style="border-radius: 6px;">
+
+            <!-- Desktop Viewport (≥768px): Structured Table -->
+            <div class="hidden md:block bg-white border border-slate-300 shadow-sm overflow-hidden" id="desktop-items-table" style="border-radius: 6px;">
                 <table class="w-full text-left text-sm border-collapse text-slate-800" style="font-family: inherit;">
                     <thead class="bg-slate-100 border-b border-slate-300 text-xs text-slate-700">
                         <tr>
                             <th class="px-3 py-2.5 border-r border-slate-300 font-bold" data-i18n-bn="পণ্যের নাম" data-i18n-en="Item Name">পণ্যের নাম</th>
                             <th class="px-3 py-2.5 border-r border-slate-300 font-bold" data-i18n-bn="স্পেসিফিকেশন" data-i18n-en="Specification">স্পেসিফিকেশন</th>
                             <th class="px-3 py-2.5 border-r border-slate-300 font-bold text-center w-24" data-i18n-bn="পরিমাণ" data-i18n-en="Quantity">পরিমাণ</th>
-                            <th class="px-3 py-2.5 font-bold text-right w-32" data-i18n-bn="একক মূল্য (৳)" data-i18n-en="Unit Price (৳)">একক মূল্য (৳)</th>
+                            <th class="px-3 py-2.5 font-bold text-right w-44" data-i18n-bn="একক দর (৳ BDT) *" data-i18n-en="Unit Rate (৳ BDT) *">একক দর (৳ BDT) *</th>
                         </tr>
                     </thead>
-                    <tbody>
+                    <tbody class="divide-y divide-slate-200">
                         {% for item in items_to_show %}
-                        <tr class="border-b border-slate-200">
-                            <input type="hidden" name="item_original_index[]" value="{{ item.original_index if item.original_index is defined else loop.index0 }}">
-                            <td class="px-3 py-2 border-r border-slate-300 font-medium">{{ item.name }}</td>
-                            <td class="px-3 py-2 border-r border-slate-300 text-xs text-slate-600 leading-relaxed">{{ item.description }}</td>
-                            <td class="px-3 py-2 border-r border-slate-300 text-center font-bold text-slate-700 font-mono">
-                                {{ (item.shortlisted_qty if item.shortlisted_qty is defined else item.qty) | qty_format }}
-                                <span class="text-xs font-normal text-slate-500 block">{{ item.unit or req.unit or '' }}</span>
+                        {% set item_qty = (item.shortlisted_qty if item.shortlisted_qty is defined else item.qty) %}
+                        <tr class="hover:bg-slate-50">
+                            <td class="px-3 py-2.5 border-r border-slate-300 font-medium">
+                                <input type="hidden" name="item_original_index[]" value="{{ item.original_index if item.original_index is defined else loop.index0 }}">
+                                {{ item.name }}
                             </td>
-                            <td class="px-2 py-1 bg-yellow-50">
-                                <input type="number" name="item_price[]" required min="0" step="any" placeholder="0.00"
-                                    class="w-full px-2 py-1 bg-transparent border border-slate-300 rounded-sm text-sm text-right item-price-input focus:outline-none focus:border-blue-500 focus:bg-white transition-colors"
-                                    data-qty="{{ item.shortlisted_qty if item.shortlisted_qty is defined else item.qty }}" oninput="updateVendorTotal()">
+                            <td class="px-3 py-2.5 border-r border-slate-300 text-slate-500 text-xs">
+                                {{ item.description or '—' }}
+                            </td>
+                            <td class="px-3 py-2.5 border-r border-slate-300 text-center font-mono font-semibold">
+                                {{ item_qty | qty_format }} {{ item.unit or req.unit or '' }}
+                            </td>
+                            <td class="px-3 py-2 text-right">
+                                <div class="relative">
+                                    <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">৳</span>
+                                    <input type="number" name="item_price[]" required min="0" step="any" placeholder="0.00"
+                                        data-qty="{{ item_qty }}"
+                                        oninput="updateVendorTotal()"
+                                        class="w-full pl-6 pr-2 py-2 text-right font-mono font-bold text-sm bg-slate-50 border border-slate-300 rounded focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition item-price-input min-h-[44px]">
+                                </div>
                             </td>
                         </tr>
                         {% endfor %}
                     </tbody>
-                    <tfoot class="bg-slate-50">
+                    <tfoot class="bg-slate-100/80">
                         <tr>
                             <td colspan="3" class="px-3 py-2.5 font-bold text-right border-r border-slate-300 border-t border-slate-300"
                                 data-i18n-bn="সর্বমোট (৳):" data-i18n-en="Grand Total (৳):">সর্বমোট (৳):</td>
-                            <td class="px-3 py-2.5 font-bold text-right text-brand-700 border-t border-slate-300" id="vendor-total">0.00</td>
+                            <td class="px-3 py-2.5 font-bold text-right text-brand-700 border-t border-slate-300" id="vendor-total-desktop">0.00</td>
                         </tr>
                     </tfoot>
                 </table>
             </div>
+
+            <!-- Mobile Viewport (<768px): Touch-Friendly Item Cards -->
+            <div class="space-y-3 block md:hidden" id="mobile-items-cards">
+                {% for item in items_to_show %}
+                {% set item_qty = (item.shortlisted_qty if item.shortlisted_qty is defined else item.qty) %}
+                <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3 text-slate-900">
+                    <input type="hidden" name="item_original_index[]" value="{{ item.original_index if item.original_index is defined else loop.index0 }}">
+                    
+                    <!-- Header: Item Number & Name -->
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-1.5 mb-0.5">
+                                <span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-100 text-slate-600 font-mono text-[10px] font-bold">#{{ loop.index }}</span>
+                                <span class="text-[10px] font-bold text-slate-400 uppercase tracking-wider" data-i18n-bn="পণ্য" data-i18n-en="Item">পণ্য</span>
+                            </div>
+                            <h4 class="font-bold text-slate-900 text-sm leading-snug">{{ item.name }}</h4>
+                        </div>
+                        <!-- Quantity Chip -->
+                        <div class="shrink-0 text-right bg-blue-50 border border-blue-200 rounded-xl px-2.5 py-1.5">
+                            <span class="text-[10px] font-bold text-blue-600 block uppercase tracking-wider" data-i18n-bn="পরিমাণ" data-i18n-en="Quantity">পরিমাণ</span>
+                            <span class="font-mono font-bold text-xs text-blue-900">{{ item_qty | qty_format }} <span class="text-[10px] font-normal text-blue-700">{{ item.unit or req.unit or '' }}</span></span>
+                        </div>
+                    </div>
+
+                    <!-- Specification / Description -->
+                    {% if item.description %}
+                    <div class="bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+                        <span class="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-0.5" data-i18n-bn="স্পেসিফিকেশন" data-i18n-en="Specification">স্পেসিফিকেশন</span>
+                        <p class="text-xs text-slate-600 leading-relaxed whitespace-pre-line">{{ item.description }}</p>
+                    </div>
+                    {% endif %}
+
+                    <!-- Rate Input (48px Touch Target + Decimal Keypad) -->
+                    <div>
+                        <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5 flex items-center justify-between">
+                            <span data-i18n-bn="একক মূল্য (৳ BDT) *" data-i18n-en="Unit Rate (৳ BDT) *">একক মূল্য (৳ BDT) *</span>
+                            <span class="text-[11px] font-normal text-slate-500" id="subtotal-item-{{ loop.index0 }}">উপমোট: ৳০.০০</span>
+                        </label>
+                        <div class="relative">
+                            <span class="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-base">৳</span>
+                            <input type="number" name="item_price[]" required min="0" step="any" placeholder="0.00"
+                                inputmode="decimal"
+                                data-qty="{{ item_qty }}"
+                                data-subtotal-target="subtotal-item-{{ loop.index0 }}"
+                                oninput="updateVendorTotal()"
+                                class="w-full pl-8 pr-4 py-3 bg-white border border-slate-300 rounded-xl text-base font-bold text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition min-h-[48px] item-price-input">
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+
+                <!-- Grand Total Summary Card -->
+                <div class="bg-white/20 backdrop-blur border border-white/30 rounded-2xl p-4 flex items-center justify-between text-white shadow-xs">
+                    <div>
+                        <span class="text-xs font-bold uppercase tracking-wider text-blue-200 block" data-i18n-bn="সর্বমোট দরপত্র মূল্য" data-i18n-en="Grand Total Price">সর্বমোট দরপত্র মূল্য</span>
+                        <span class="text-[11px] text-blue-200" data-i18n-bn="সকল আইটেমের সম্মিলিত মূল্য" data-i18n-en="Sum of all quoted line items">সকল আইটেমের সম্মিলিত মূল্য</span>
+                    </div>
+                    <div class="text-right">
+                        <span class="text-xl sm:text-2xl font-black font-mono tracking-tight text-white flex items-center gap-1 justify-end">
+                            <span>৳</span>
+                            <span id="vendor-total">0.00</span>
+                        </span>
+                    </div>
+                </div>
+            </div>
+
             <input type="hidden" name="price" id="price" value="0">
             <input type="hidden" name="quoted_quantity" value="{{ req.quantity }}">
-            <script>
-                function updateVendorTotal() {
-                    let total = 0;
-                    document.querySelectorAll('.item-price-input').forEach(input => {
-                        if (input.value) {
-                            let qty = parseFloat(input.dataset.qty) || 0;
-                            total += parseFloat(input.value) * qty;
-                        }
-                    });
-                    document.getElementById('vendor-total').innerText = total.toFixed(2);
-                    document.getElementById('price').value = total.toFixed(2);
-                }
-            </script>
+
+            <div>
+                <label class="block text-sm font-semibold text-blue-100 mb-1.5"
+                       data-i18n-bn="ডেলিভারি সময় (দিন)" data-i18n-en="Delivery (days)">ডেলিভারি সময় (দিন)</label>
+                <input type="number" name="delivery_days" min="1" step="1"
+                    {% if link.quotation and link.quotation.form_data %}value="{{ link.quotation.form_data.delivery_days or '' }}"{% endif %}
+                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition min-h-[44px]">
+            </div>
+
             {% else %}
+            <!-- Fallback Single-Item Form -->
             <div>
                 <label class="block text-sm font-semibold text-blue-100 mb-1.5"
                        data-i18n-bn="একক দর (৳ BDT) *" data-i18n-en="Unit Rate (৳ BDT) *">একক দর (৳ BDT) *</label>
                 <input type="number" name="price" id="price" required min="0.01" step="any"
+                    inputmode="decimal"
                     {% if link.quotation and link.quotation.form_data %}value="{{ link.quotation.form_data.price or '' }}"{% endif %}
-                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition text-lg font-bold">
+                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-base text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition font-bold min-h-[48px]">
             </div>
-            <div class="grid grid-cols-2 gap-3">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                <label class="block text-sm font-semibold text-blue-100 mb-1.5"
-                       data-i18n-bn="প্রস্তাবিত পরিমাণ" data-i18n-en="Quantity Offered">প্রস্তাবিত পরিমাণ</label>
-                <input type="number" name="quoted_quantity" min="0.01" step="any"
-                    value="{{ link.allocated_quantity or req.quantity }}"
-                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition">
-                <p class="text-blue-300 text-xs mt-1"
-                   data-i18n-bn="আংশিক পরিমাণ গ্রহণযোগ্য" data-i18n-en="Partial qty supported">আংশিক পরিমাণ গ্রহণযোগ্য</p>
+                    <label class="block text-sm font-semibold text-blue-100 mb-1.5"
+                           data-i18n-bn="প্রস্তাবিত পরিমাণ" data-i18n-en="Quantity Offered">প্রস্তাবিত পরিমাণ</label>
+                    <input type="number" name="quoted_quantity" min="0.01" step="any"
+                        inputmode="decimal"
+                        value="{{ link.allocated_quantity or req.quantity }}"
+                        class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition min-h-[44px]">
+                    <p class="text-blue-300 text-xs mt-1"
+                       data-i18n-bn="আংশিক পরিমাণ গ্রহণযোগ্য" data-i18n-en="Partial qty supported">আংশিক পরিমাণ গ্রহণযোগ্য</p>
                 </div>
-            {% endif %}
                 <div>
                     <label class="block text-sm font-semibold text-blue-100 mb-1.5"
                            data-i18n-bn="ডেলিভারি সময় (দিন)" data-i18n-en="Delivery (days)">ডেলিভারি সময় (দিন)</label>
                     <input type="number" name="delivery_days" min="1" step="1"
                         {% if link.quotation and link.quotation.form_data %}value="{{ link.quotation.form_data.delivery_days or '' }}"{% endif %}
-                        class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition">
+                        class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition min-h-[44px]">
                 </div>
             </div>
+            {% endif %}
+
             <div>
                 <label class="block text-sm font-semibold text-blue-100 mb-1.5"
                        data-i18n-bn="বিল পরিশোধের শর্তাবলী (ঐচ্ছিক)" data-i18n-en="Payment Terms (optional)">বিল পরিশোধের শর্তাবলী (ঐচ্ছিক)</label>
                 <input type="text" name="payment_terms"
                     {% if link.quotation and link.quotation.form_data %}value="{{ link.quotation.form_data.payment_terms or '' }}"{% endif %}
-                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition">
+                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition min-h-[44px]">
             </div>
             <div>
                 <label class="block text-sm font-semibold text-blue-100 mb-1.5"
                        data-i18n-bn="ওয়ারেন্টি (ঐচ্ছিক)" data-i18n-en="Warranty (optional)">ওয়ারেন্টি (ঐচ্ছিক)</label>
                 <input type="text" name="warranty"
                     {% if link.quotation and link.quotation.form_data %}value="{{ link.quotation.form_data.warranty or '' }}"{% endif %}
-                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition">
+                    class="w-full px-4 py-3 bg-white/10 border border-white/20 rounded-xl text-sm text-white placeholder-blue-300 focus:outline-none focus:ring-2 focus:ring-white/40 transition min-h-[44px]">
             </div>
         </div>
 
@@ -195,7 +271,7 @@
                 <span data-i18n-bn="দরপত্রের ছবি বা ডকুমেন্ট আপলোড করুন" data-i18n-en="Upload Quote Document / Image">দরপত্রের ছবি বা ডকুমেন্ট আপলোড করুন</span>
                 <span class="text-amber-300 font-bold">* (<span data-i18n-bn="বাধ্যতামূলক" data-i18n-en="mandatory">বাধ্যতামূলক</span>)</span>
             </label>
-            <label class="block w-full border-2 border-dashed border-white/40 rounded-2xl p-6 text-center cursor-pointer hover:border-white/70 transition bg-white/5" id="upload-area">
+            <label class="block w-full border-2 border-dashed border-white/40 rounded-2xl p-6 text-center cursor-pointer hover:border-white/70 transition bg-white/5 min-h-[100px]" id="upload-area">
                 <input type="file" name="quote_image" accept="image/*,.pdf" capture="environment" required class="hidden" onchange="previewImage(this)">
                 <div id="upload-prompt">
                     <svg class="w-10 h-10 mx-auto text-blue-200 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
@@ -231,6 +307,29 @@
 <script>
 let currentLang = 'bn';
 
+function updateVendorTotal() {
+    let total = 0;
+    document.querySelectorAll('.item-price-input').forEach(input => {
+        const val = parseFloat(input.value) || 0;
+        const qty = parseFloat(input.dataset.qty) || 0;
+        const subtotal = val * qty;
+        total += subtotal;
+
+        // Update item subtotal label if present
+        const targetId = input.dataset.subtotalTarget;
+        if (targetId) {
+            const el = document.getElementById(targetId);
+            if (el) {
+                el.innerText = (currentLang === 'en' ? 'Subtotal: ৳' : 'উপমোট: ৳') + subtotal.toFixed(2);
+            }
+        }
+    });
+    const totalEl = document.getElementById('vendor-total');
+    if (totalEl) totalEl.innerText = total.toFixed(2);
+    const priceHidden = document.getElementById('price');
+    if (priceHidden) priceHidden.value = total.toFixed(2);
+}
+
 function setLanguage(lang) {
     currentLang = lang;
     localStorage.setItem('wes_vendor_lang', lang);
@@ -259,6 +358,9 @@ function setLanguage(lang) {
             el.setAttribute('placeholder', ph);
         }
     });
+
+    // Update subtotals with active language prefix
+    updateVendorTotal();
 }
 
 function previewImage(input) {

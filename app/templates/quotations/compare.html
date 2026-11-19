@@ -90,9 +90,14 @@
 
     {% if vendor_entries %}
 
-    <!-- MASTER UNIFIED COMPARISON & ALLOCATION TABLE -->
-    <form method="post" action="/requisitions/{{ req.id }}/shortlist" id="unifiedShortlistForm">
-        <div class="bg-white rounded-xl border border-slate-300 shadow-xs overflow-hidden mb-6">
+    <!-- MASTER UNIFIED COMPARISON & ALLOCATION FORM -->
+    <form method="post" action="/requisitions/{{ req.id }}/shortlist" id="unifiedShortlistForm" onsubmit="return prepareShortlistSubmit(event)">
+
+        <!-- ======================================================== -->
+        <!-- 1. DESKTOP VIEWPORT: Master Matrix Table (≥768px)       -->
+        <!-- ======================================================== -->
+        <div id="desktop-comparison-container" class="hidden md:block">
+            <div class="bg-white rounded-xl border border-slate-300 shadow-xs overflow-hidden mb-6">
             <!-- Table Header Bar (Solid Corporate Slate) -->
             <div class="px-6 py-4 bg-slate-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
@@ -177,8 +182,10 @@
                                         <div class="text-sm font-bold font-mono {% if is_best %}text-blue-950{% else %}text-slate-900{% endif %} mt-0.5">
                                             {% if blind %}
                                              <span class="text-slate-400 text-xs">৳ — (Hidden)</span>
-                                            {% else %}
+                                            {% elif entry.total_price is defined and entry.total_price is not none and entry.total_price < 999999999 %}
                                             ৳{{ entry.total_price | money_inr }}
+                                            {% else %}
+                                            <span class="text-slate-400 text-xs">৳ —</span>
                                             {% endif %}
                                         </div>
                                         {% if not blind and entry.delta_price is not none %}
@@ -427,7 +434,7 @@
                                         <div class="flex items-center justify-between gap-2">
                                             <span class="text-[11px] text-slate-400">Total:</span>
                                             <span class="font-mono font-bold text-slate-900 text-xs">
-                                                {% if blind %}৳ —{% else %}৳{{ entry.total_price | money_inr }}{% endif %}
+                                                {% if blind %}৳ —{% elif entry.total_price is defined and entry.total_price is not none and entry.total_price < 999999999 %}৳{{ entry.total_price | money_inr }}{% else %}৳ —{% endif %}
                                             </span>
                                         </div>
                                         {% if not blind and entry.is_lowest %}
@@ -444,7 +451,7 @@
                                         <div class="flex items-center justify-between gap-2">
                                             <span class="text-[11px] text-slate-400">Total:</span>
                                             <span class="font-mono font-bold text-slate-900 text-xs">
-                                                {% if blind %}৳ —{% else %}৳{{ entry.total_price | money_inr }}{% endif %}
+                                                {% if blind %}৳ —{% elif entry.total_price is defined and entry.total_price is not none and entry.total_price < 999999999 %}৳{{ entry.total_price | money_inr }}{% else %}৳ —{% endif %}
                                             </span>
                                         </div>
                                         {% if not blind and entry.is_lowest %}
@@ -493,7 +500,7 @@
                                 <div class="cell-view-mode">
                                     <div class="text-[10px] font-normal text-slate-500 uppercase tracking-wider">Offer Total</div>
                                     <div class="text-xs font-bold text-slate-900 mt-0.5">
-                                        {% if blind %}৳ —{% else %}৳{{ entry.total_price | money_inr }}{% endif %}
+                                        {% if blind %}৳ —{% elif entry.total_price is defined and entry.total_price is not none and entry.total_price < 999999999 %}৳{{ entry.total_price | money_inr }}{% else %}৳ —{% endif %}
                                     </div>
                                 </div>
                                 <div class="cell-edit-mode hidden">
@@ -529,7 +536,365 @@
             </div>
             {% endif %}
         </div>
-    </form>
+    </div>
+
+    <!-- ======================================================== -->
+    <!-- 2. MOBILE VIEWPORT: Vendor Comparison Cards (<768px)    -->
+    <!-- ======================================================== -->
+    <div id="mobile-vendor-cards-container" class="block md:hidden space-y-4 mb-6">
+        {% for entry in vendor_entries %}
+        {% set link = entry.active %}
+        {% set is_best = entry.is_lowest %}
+        {% set link_id = link.id %}
+
+        <div class="mobile-vendor-card bg-white rounded-2xl border {% if is_best %}border-blue-300 shadow-md ring-1 ring-blue-500/20{% else %}border-slate-200 shadow-xs{% endif %} overflow-hidden p-4 space-y-3.5 transition"
+             data-vendor-id="{{ link.vendor_id }}"
+             data-link-id="{{ link.id }}"
+             data-price="{{ '0' if blind else (entry.total_price if (entry.total_price is defined and entry.total_price is not none and entry.total_price < 999999999) else 999999999) }}"
+             data-delivery="{{ entry.delivery_days if (entry.delivery_days is defined and entry.delivery_days is not none) else 999999 }}"
+             data-timestamp="{{ entry.submission_timestamp if (entry.submission_timestamp is defined and entry.submission_timestamp is not none) else 0 }}">
+
+            <!-- 1. Card Header: Avatar Initials, Company Name, Rank Badge, Contact -->
+            <div class="flex items-start justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                    <!-- Initials Avatar -->
+                    <div class="w-11 h-11 rounded-xl {% if is_best %}bg-blue-700 text-white shadow-xs ring-2 ring-blue-600/20{% else %}bg-slate-700 text-white{% endif %} flex items-center justify-center font-bold text-sm shrink-0">
+                        {{ link.vendor.company_name[:2] | upper if (link.vendor and link.vendor.company_name) else 'SP' }}
+                    </div>
+                    <div class="min-w-0">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                            <h3 class="font-bold text-sm text-slate-900 truncate" title="{{ link.vendor.company_name if link.vendor else '' }}">
+                                {{ link.vendor.company_name if link.vendor else 'Supplier' }}
+                            </h3>
+                            {% if link.negotiation_version == 2 %}
+                            <span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold text-[10px] border border-amber-200 shrink-0">v2</span>
+                            {% endif %}
+                        </div>
+                        <p class="text-xs text-slate-500 truncate mt-0.5">
+                            {{ link.vendor.contact_person if link.vendor else '' or link.vendor.contact_email if link.vendor else '' or '—' }}
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Rank Badge & Shortlist Tag -->
+                <div class="flex flex-col items-end gap-1 shrink-0">
+                    {% if is_best %}
+                    <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-900 border border-blue-300 shrink-0 shadow-2xs">
+                        <span>🏆</span> Lowest Offer
+                    </span>
+                    {% else %}
+                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 shrink-0">
+                        Rank #{{ entry.rank if (entry.rank is defined and entry.rank is not none) else loop.index }}
+                    </span>
+                    {% endif %}
+                    {% if link.is_shortlisted %}
+                    <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 border border-amber-300">
+                        Shortlisted
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 2. Price Highlight Box with Delta Variance -->
+            <div class="bg-slate-50/90 rounded-xl p-3.5 border border-slate-200">
+                <div class="flex items-baseline justify-between gap-2">
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Total Quoted Offer</span>
+                    {% if not blind and entry.delta_price is defined and entry.delta_price is not none %}
+                        {% if is_best %}
+                        <span class="text-xs font-bold text-blue-700">Lowest Overall Offer</span>
+                        {% else %}
+                        <span class="text-xs font-bold text-rose-600 font-bold">+৳{{ entry.delta_price | money_inr }} (+{{ (entry.delta_percent or 0) | round(1) }}%)</span>
+                        {% endif %}
+                    {% endif %}
+                </div>
+
+                <!-- Large BDT Display (Masked if blind) -->
+                <div class="text-2xl font-black font-mono {% if is_best %}text-blue-950{% else %}text-slate-900{% endif %} mt-1">
+                    {% if blind %}
+                    <span class="text-slate-400 text-base font-sans">৳ — (Hidden)</span>
+                    {% elif entry.total_price is defined and entry.total_price is not none and entry.total_price < 999999999 %}
+                    ৳{{ entry.total_price | money_inr }}
+                    {% else %}
+                    <span class="text-slate-400 text-base font-sans">৳ —</span>
+                    {% endif %}
+                </div>
+
+                <!-- Delivery & Terms Chips -->
+                <div class="flex items-center gap-2 flex-wrap mt-2.5 pt-2.5 border-t border-slate-200/80 text-xs">
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700 shadow-2xs" title="Delivery Timeline">
+                        <span>🚚</span>
+                        <span>Delivery: {{ link.quotation.form_data.delivery_days if (link.quotation and link.quotation.form_data and link.quotation.form_data.delivery_days) else (entry.delivery_days if (entry.delivery_days is defined and entry.delivery_days and entry.delivery_days != 999999) else '—') }} days</span>
+                    </span>
+                    {% if link.quotation and link.quotation.form_data and link.quotation.form_data.payment_terms %}
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700 shadow-2xs truncate max-w-[200px]" title="Payment Terms: {{ link.quotation.form_data.payment_terms }}">
+                        <span>💳</span>
+                        <span>Terms: {{ link.quotation.form_data.payment_terms }}</span>
+                    </span>
+                    {% endif %}
+                </div>
+            </div>
+
+            <!-- 3. Progressive Disclosure: Itemized Line Bids -->
+            <details open class="group border border-slate-200 rounded-xl overflow-hidden bg-white">
+                <summary class="px-3.5 py-2.5 bg-slate-50/80 hover:bg-slate-100/80 cursor-pointer flex items-center justify-between transition select-none list-none">
+                    <div class="flex items-center gap-2">
+                        <svg class="w-4 h-4 text-slate-500 transition-transform group-open:rotate-90 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"/>
+                        </svg>
+                        <span class="text-xs font-bold text-slate-800">Itemized Line Bids</span>
+                        <span class="text-[10px] font-mono text-slate-500 bg-slate-200/70 px-1.5 py-0.5 rounded">
+                            {{ req.items | length if req.items else 1 }} item{{ 's' if (req.items|length if req.items else 1) != 1 else '' }}
+                        </span>
+                    </div>
+                    <!-- Summary pill in Edit mode -->
+                    <span class="cell-edit-mode hidden text-[11px] font-mono font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded border border-brand-200" id="mobile_alloc_sum_{{ link_id }}">
+                        —
+                    </span>
+                </summary>
+
+                <div class="p-3 divide-y divide-slate-100 space-y-3">
+                    {% if req.items %}
+                        {% for item in req.items %}
+                        {% set item_idx = loop.index0 %}
+                        {% set best_rate = item_lowest_rates.get(item_idx) if item_lowest_rates else none %}
+                        {% set im = entry.item_map.get(item_idx) if entry.item_map else none %}
+                        {% set mobile_cb_id = "mobile_cb_" ~ link_id ~ "_" ~ item_idx %}
+
+                        <!-- Determine if previously shortlisted -->
+                        {% set pre_checked = false %}
+                        {% set pre_qty = item.qty %}
+                        {% if link.shortlisted_items %}
+                            {% for si in link.shortlisted_items %}
+                                {% if si.item_index == item_idx %}
+                                    {% set pre_checked = true %}
+                                    {% if si.shortlisted_qty is not none %}{% set pre_qty = si.shortlisted_qty %}{% endif %}
+                                {% endif %}
+                            {% endfor %}
+                        {% elif link.is_shortlisted and not link.shortlisted_items %}
+                            {% set pre_checked = true %}
+                            {% if link.allocated_quantity is not none %}{% set pre_qty = link.allocated_quantity %}{% endif %}
+                        {% endif %}
+
+                        <div class="pt-3 first:pt-0 space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0">
+                                    <div class="flex items-center gap-1.5">
+                                        <span class="w-5 h-5 rounded bg-slate-100 text-slate-700 flex items-center justify-center font-mono font-bold text-[10px] shrink-0">
+                                            {{ loop.index }}
+                                        </span>
+                                        <span class="font-bold text-xs text-slate-900 truncate">{{ item.name }}</span>
+                                    </div>
+                                    <div class="text-[11px] text-slate-500 font-mono mt-0.5 ml-6.5">
+                                        Req Qty: {{ item.qty | qty_format }} {{ item.unit or req.unit or '' }}
+                                    </div>
+                                </div>
+
+                                {% if not blind and best_rate and im and im.unit_price == best_rate and im.unit_price > 0 %}
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-blue-50 text-blue-900 text-[10px] font-bold border border-blue-200 shrink-0">
+                                    Lowest Rate
+                                </span>
+                                {% endif %}
+                            </div>
+
+                            <!-- Price Cards (Unit Rate & Subtotal) -->
+                            <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5">
+                                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Unit Rate:</div>
+                                    <div class="font-extrabold text-sm text-slate-800 mt-0.5">
+                                        {% if blind %}৳ —{% elif im and im.unit_price > 0 %}৳{{ im.unit_price | money_inr }}{% else %}—{% endif %}
+                                    </div>
+                                </div>
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5">
+                                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Subtotal:</div>
+                                    <div class="font-extrabold text-sm text-slate-900 mt-0.5">
+                                        {% if blind %}৳ —{% elif im and im.total > 0 %}৳{{ im.total | money_inr }}{% else %}—{% endif %}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Edit Mode Controls: Assign Checkbox & Quantity Stepper -->
+                            <div class="cell-edit-mode hidden bg-slate-50/90 border border-slate-200 rounded-lg p-2.5 space-y-2">
+                                <label class="flex items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                                    <input type="checkbox"
+                                           id="{{ mobile_cb_id }}"
+                                           name="shortlisted_ids"
+                                           value="{{ link_id }}"
+                                           {% if pre_checked %}checked{% endif %}
+                                           onchange="handleMobileItemToggle('{{ link_id }}', {{ item_idx }}, this.checked)"
+                                           class="w-5 h-5 rounded text-brand-600 focus:ring-brand-500 cursor-pointer">
+                                    <span class="text-xs font-bold text-slate-800">Assign Item</span>
+                                </label>
+
+                                <div class="flex items-center gap-2">
+                                    <label for="mobile_qty_{{ link_id }}_{{ item_idx }}" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider shrink-0">
+                                        Qty:
+                                    </label>
+                                    <div class="flex items-center gap-1.5 flex-1">
+                                        <button type="button"
+                                                onclick="stepMobileQty('{{ link_id }}', {{ item_idx }}, -1)"
+                                                class="w-11 h-11 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold flex items-center justify-center hover:bg-slate-100 active:scale-95 text-lg touch-manipulation select-none shrink-0">
+                                            −
+                                        </button>
+                                        <input type="number"
+                                               name="qty_{{ link_id }}_{{ item_idx }}"
+                                               id="mobile_qty_{{ link_id }}_{{ item_idx }}"
+                                               min="0.01" step="any"
+                                               value="{{ pre_qty }}"
+                                               onchange="handleMobileQtyChange('{{ link_id }}', {{ item_idx }}, this.value)"
+                                               class="w-full h-11 px-2 text-center border border-slate-300 rounded-lg text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 transition {% if not pre_checked %}bg-slate-50 text-slate-400{% else %}bg-white{% endif %}">
+                                        <button type="button"
+                                                onclick="stepMobileQty('{{ link_id }}', {{ item_idx }}, 1)"
+                                                class="w-11 h-11 rounded-lg bg-white border border-slate-300 text-slate-700 font-bold flex items-center justify-center hover:bg-slate-100 active:scale-95 text-lg touch-manipulation select-none shrink-0">
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Real Submit Input for Item Index -->
+                                <input type="hidden"
+                                       name="items_{{ link_id }}[]"
+                                       value="{{ item_idx }}"
+                                       id="mobile_hidden_{{ link_id }}_{{ item_idx }}"
+                                       {% if not pre_checked %}disabled{% endif %}>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                        <!-- Single-item Requisition Fallback -->
+                        {% set im = entry.item_map.get(0) if entry.item_map else none %}
+                        <div class="space-y-2">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <span class="font-bold text-xs text-slate-900">{{ req.title }}</span>
+                                    <div class="text-[11px] text-slate-500 font-mono mt-0.5">
+                                        Req Qty: {{ req.quantity | qty_format }} {{ req.unit or '' }}
+                                    </div>
+                                </div>
+                                {% if not blind and is_best %}
+                                <span class="inline-flex items-center px-1.5 py-0.5 rounded bg-blue-50 text-blue-900 text-[10px] font-bold border border-blue-200 shrink-0">
+                                    Lowest Offer
+                                </span>
+                                {% endif %}
+                            </div>
+
+                            <!-- Price Cards (Unit Rate & Total) -->
+                            <div class="grid grid-cols-2 gap-2 text-xs font-mono">
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5">
+                                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Unit Rate:</div>
+                                    <div class="font-extrabold text-sm text-slate-800 mt-0.5">
+                                        {% if blind %}৳ —{% elif im and im.unit_price > 0 %}৳{{ im.unit_price | money_inr }}{% elif entry.total_price is defined and entry.total_price is not none and entry.total_price < 999999999 and (req.quantity or 1.0) > 0 %}৳{{ (entry.total_price / (req.quantity or 1.0)) | money_inr }}{% else %}—{% endif %}
+                                    </div>
+                                </div>
+                                <div class="bg-slate-50 border border-slate-200/80 rounded-lg p-2.5">
+                                    <div class="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Total:</div>
+                                    <div class="font-extrabold text-sm text-slate-900 mt-0.5">
+                                        {% if blind %}৳ —{% elif entry.total_price is defined and entry.total_price is not none and entry.total_price < 999999999 %}৳{{ entry.total_price | money_inr }}{% else %}—{% endif %}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Single Item Edit Controls -->
+                            <div class="cell-edit-mode hidden bg-slate-50/90 border border-slate-200 rounded-lg p-2.5 space-y-2">
+                                <label class="flex items-center gap-2 cursor-pointer select-none min-h-[44px]">
+                                    <input type="checkbox"
+                                           name="shortlisted_ids"
+                                           value="{{ link_id }}"
+                                           id="mobile_single_cb_{{ link_id }}"
+                                           {% if link.is_shortlisted %}checked{% endif %}
+                                           onchange="syncSingleItemCheckbox('{{ link_id }}', this.checked)"
+                                           class="w-5 h-5 rounded text-brand-600 focus:ring-brand-500 cursor-pointer">
+                                    <span class="text-xs font-bold text-slate-800">Shortlist Supplier</span>
+                                </label>
+
+                                <div class="flex items-center gap-2">
+                                    <label for="mobile_alloc_qty_{{ link_id }}" class="text-[10px] font-bold text-slate-500 uppercase tracking-wider shrink-0">Qty:</label>
+                                    <input type="number"
+                                           name="alloc_qty_{{ link_id }}"
+                                           id="mobile_alloc_qty_{{ link_id }}"
+                                           min="0.01" step="any"
+                                           value="{{ link.allocated_quantity or req.quantity }}"
+                                           onchange="syncSingleItemQty('{{ link_id }}', this.value)"
+                                           class="w-full h-11 px-2 text-center border border-slate-300 rounded-lg text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                </div>
+                            </div>
+                        </div>
+                    {% endif %}
+                </div>
+            </details>
+
+            <!-- 4. Action Buttons (View Mode: 48px Touch Targets) -->
+            <div class="view-mode-actions space-y-2 pt-1">
+                {% if is_locked %}
+                    {% if decision and decision.winning_vendor_id == link.vendor_id %}
+                    <div class="min-h-[48px] w-full flex items-center justify-center gap-1.5 rounded-xl bg-emerald-100 text-emerald-900 font-bold text-xs border border-emerald-300">
+                        <svg class="w-5 h-5 text-emerald-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+                        Selected Winner
+                    </div>
+                    {% endif %}
+                {% else %}
+                    {% if user and (user.is_management or user.role == 'admin') %}
+                    <button type="submit"
+                            formaction="/decisions/new/{{ req.id }}/{{ link.vendor_id }}"
+                            formmethod="post"
+                            onclick="return confirm('Award entire requisition to {{ link.vendor.company_name if link.vendor else '' }}?')"
+                            class="min-h-[48px] w-full rounded-xl bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs transition shadow-sm active:scale-[0.98] flex items-center justify-center gap-2 touch-manipulation">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        Award Entire Order
+                    </button>
+                    {% endif %}
+                {% endif %}
+
+                <a href="/quotations/detail/{{ link.id }}"
+                   class="min-h-[48px] w-full rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs border border-slate-300/80 transition flex items-center justify-center gap-1.5 touch-manipulation">
+                    <span>View Quote Details</span>
+                    <span>&rarr;</span>
+                </a>
+            </div>
+
+            <!-- 5. Edit Mode Actions (Per-card Quick Actions) -->
+            <div class="edit-mode-actions hidden flex items-center justify-between gap-2 pt-2 border-t border-slate-200/80">
+                <div class="flex items-center gap-2 flex-1">
+                    <button type="button"
+                            onclick="handleMobileToggleAllForVendor('{{ link.id }}', true)"
+                            class="flex-1 min-h-[44px] rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold border border-brand-200 transition flex items-center justify-center touch-manipulation">
+                        ✓ All
+                    </button>
+                    <button type="button"
+                            onclick="handleMobileToggleAllForVendor('{{ link.id }}', false)"
+                            class="flex-1 min-h-[44px] rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold border border-slate-200 transition flex items-center justify-center touch-manipulation">
+                        Clear
+                    </button>
+                </div>
+                {% if link.is_shortlisted %}
+                <span class="text-[10px] font-bold px-2 py-1 rounded-md bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
+                    Shortlisted
+                </span>
+                {% endif %}
+            </div>
+
+        </div>
+        {% endfor %}
+    </div>
+
+    <!-- Mobile Floating Action Bar in Edit Mode -->
+    {% if not is_locked and user and (user.is_management or user.role == 'admin') %}
+    <div id="mobile-edit-mode-bottom-bar" class="hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-300 p-3 shadow-lg safe-bottom">
+        <div class="max-w-lg mx-auto flex flex-col gap-2">
+            <div class="flex items-center gap-2">
+                <button type="button" onclick="selectAllShortlistItems()" class="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 text-center touch-manipulation">
+                    ✓ Select All Items
+                </button>
+                <button type="button" onclick="clearAllShortlistItems()" class="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-semibold border border-slate-300 text-center touch-manipulation">
+                    Clear All
+                </button>
+            </div>
+            <button type="submit" class="w-full min-h-[50px] rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md active:scale-[0.98] flex items-center justify-center gap-2 touch-manipulation">
+                <span>💾</span> Save Shortlist &amp; Allocation
+            </button>
+        </div>
+    </div>
+    {% endif %}
+</form>
 
     <!-- NEGOTIATE BUTTON (Send v2 Links to Shortlisted Suppliers) -->
     {% set shortlisted_count = active_links | selectattr('is_shortlisted') | list | length %}
@@ -640,6 +1005,8 @@ function setMasterMode(mode) {
     const badge = document.getElementById('badge-active-mode');
     const topActions = document.getElementById('edit-mode-top-actions');
     const bottomBar = document.getElementById('edit-mode-bottom-bar');
+    const mobileBottomBar = document.getElementById('mobile-edit-mode-bottom-bar');
+    const mobileContainer = document.getElementById('mobile-vendor-cards-container');
 
     const viewActions = document.querySelectorAll('.view-mode-actions');
     const editActions = document.querySelectorAll('.edit-mode-actions');
@@ -649,7 +1016,7 @@ function setMasterMode(mode) {
     if (mode === 'edit') {
         if (btnEdit) {
             btnEdit.classList.add('bg-white', 'text-brand-700', 'shadow-xs');
-            btnEdit.classList.remove('text-slate-600');
+            btnEdit.classList.remove('text-slate-600', 'text-slate-700');
         }
         if (btnView) {
             btnView.classList.remove('bg-white', 'text-brand-700', 'shadow-xs');
@@ -657,10 +1024,12 @@ function setMasterMode(mode) {
         }
         if (badge) {
             badge.textContent = 'Edit Mode (Assign & Shortlist)';
-            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
+            badge.className = 'px-2.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30';
         }
         topActions?.classList.remove('hidden');
         bottomBar?.classList.remove('hidden');
+        mobileBottomBar?.classList.remove('hidden');
+        mobileContainer?.classList.add('pb-28');
 
         viewActions.forEach(el => el.classList.add('hidden'));
         editActions.forEach(el => el.classList.remove('hidden'));
@@ -673,14 +1042,16 @@ function setMasterMode(mode) {
         }
         if (btnEdit) {
             btnEdit.classList.remove('bg-white', 'text-brand-700', 'shadow-xs');
-            btnEdit.classList.add('text-slate-600');
+            btnEdit.classList.add('text-slate-600', 'text-slate-700');
         }
         if (badge) {
             badge.textContent = 'View Mode';
-            badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30';
+            badge.className = 'px-2.5 py-0.5 rounded text-[10px] font-bold bg-blue-900/60 text-blue-200 border border-blue-700';
         }
         topActions?.classList.add('hidden');
         bottomBar?.classList.add('hidden');
+        mobileBottomBar?.classList.add('hidden');
+        mobileContainer?.classList.remove('pb-28');
 
         viewActions.forEach(el => el.classList.remove('hidden'));
         editActions.forEach(el => el.classList.add('hidden'));
@@ -689,11 +1060,41 @@ function setMasterMode(mode) {
     }
 }
 
+// -------------------------------------------------------------
+// Form De-Duplication Safety Guard
+// -------------------------------------------------------------
+function prepareShortlistSubmit(event) {
+    const desktopContainer = document.getElementById('desktop-comparison-container');
+    const mobileContainer = document.getElementById('mobile-vendor-cards-container');
+
+    const isMobile = (desktopContainer && window.getComputedStyle(desktopContainer).display === 'none') || (window.innerWidth < 768);
+
+    if (isMobile) {
+        // Disables desktop inputs so only mobile inputs submit to FastAPI
+        if (desktopContainer) {
+            desktopContainer.querySelectorAll('input, select, textarea').forEach(el => {
+                el.disabled = true;
+            });
+        }
+    } else {
+        // Disables mobile inputs so only desktop inputs submit to FastAPI
+        if (mobileContainer) {
+            mobileContainer.querySelectorAll('input, select, textarea').forEach(el => {
+                el.disabled = true;
+            });
+        }
+    }
+    return true;
+}
+
+// -------------------------------------------------------------
+// Synchronized Item & Allocation Handling
+// -------------------------------------------------------------
 function toggleItemCell(linkId, itemIdx, checked) {
     const qtyEl = document.getElementById(`qty_${linkId}_${itemIdx}`);
     const hiddenEl = document.getElementById(`hidden_${linkId}_${itemIdx}`);
     const cb = document.getElementById(`cb_${linkId}_${itemIdx}`);
-    if (cb) cb.checked = checked;
+    if (cb && cb.checked !== checked) cb.checked = checked;
 
     if (checked) {
         if (qtyEl) {
@@ -708,29 +1109,89 @@ function toggleItemCell(linkId, itemIdx, checked) {
         }
         if (hiddenEl) hiddenEl.disabled = true;
     }
+
+    // Mirror to mobile inputs
+    const mCb = document.getElementById(`mobile_cb_${linkId}_${itemIdx}`);
+    const mQty = document.getElementById(`mobile_qty_${linkId}_${itemIdx}`);
+    const mHidden = document.getElementById(`mobile_hidden_${linkId}_${itemIdx}`);
+    if (mCb && mCb.checked !== checked) mCb.checked = checked;
+    if (mHidden) mHidden.disabled = !checked;
+    if (mQty) {
+        if (checked) {
+            mQty.classList.remove('bg-slate-50', 'text-slate-400');
+            mQty.classList.add('bg-white');
+        } else {
+            mQty.classList.add('bg-slate-50', 'text-slate-400');
+            mQty.classList.remove('bg-white');
+        }
+    }
+
+    updateVendorTotal(linkId);
+}
+
+function handleMobileItemToggle(linkId, itemIdx, checked) {
+    toggleItemCell(linkId, itemIdx, checked);
+}
+
+function stepMobileQty(linkId, itemIdx, delta) {
+    const qtyEl = document.getElementById(`mobile_qty_${linkId}_${itemIdx}`);
+    if (!qtyEl) return;
+    let val = parseFloat(qtyEl.value || '1');
+    val = Math.max(0.01, val + delta);
+    qtyEl.value = Number.isInteger(val) ? val : parseFloat(val.toFixed(2));
+
+    const cb = document.getElementById(`mobile_cb_${linkId}_${itemIdx}`);
+    if (cb && !cb.checked) {
+        cb.checked = true;
+        toggleItemCell(linkId, itemIdx, true);
+    }
+    handleMobileQtyChange(linkId, itemIdx, qtyEl.value);
+}
+
+function handleMobileQtyChange(linkId, itemIdx, val) {
+    const dtQty = document.getElementById(`qty_${linkId}_${itemIdx}`);
+    if (dtQty) {
+        dtQty.value = val;
+    }
     updateVendorTotal(linkId);
 }
 
 function toggleAllForVendor(linkId, selectState) {
-    const checkboxes = document.querySelectorAll(`input[id^="cb_${linkId}_"]`);
+    const checkboxes = document.querySelectorAll(`input[id^="cb_${linkId}_"], input[id^="mobile_cb_${linkId}_"]`);
     checkboxes.forEach(cb => {
         const parts = cb.id.split('_');
-        const itemIdx = parts[2];
+        const itemIdx = parts[parts.length - 1];
         cb.checked = selectState;
         toggleItemCell(linkId, itemIdx, selectState);
     });
     // In case single item fallback
-    const singleCb = document.querySelector(`input[name="shortlisted_ids"][value="${linkId}"]`);
-    if (singleCb) singleCb.checked = selectState;
+    const singleCbs = document.querySelectorAll(`input[name="shortlisted_ids"][value="${linkId}"]`);
+    singleCbs.forEach(cb => { cb.checked = selectState; });
     updateVendorTotal(linkId);
 }
 
+function handleMobileToggleAllForVendor(linkId, selectState) {
+    toggleAllForVendor(linkId, selectState);
+}
+
+function syncSingleItemCheckbox(linkId, checked) {
+    document.querySelectorAll(`input[name="shortlisted_ids"][value="${linkId}"]`).forEach(cb => {
+        cb.checked = checked;
+    });
+}
+
+function syncSingleItemQty(linkId, val) {
+    document.querySelectorAll(`input[name="alloc_qty_${linkId}"]`).forEach(inp => {
+        inp.value = val;
+    });
+}
+
 function selectAllShortlistItems() {
-    document.querySelectorAll(`input[id^="cb_"]`).forEach(cb => {
+    document.querySelectorAll(`input[id^="cb_"], input[id^="mobile_cb_"]`).forEach(cb => {
         const parts = cb.id.split('_');
         if (parts.length >= 3) {
-            const linkId = parts[1];
-            const itemIdx = parts[2];
+            const itemIdx = parts[parts.length - 1];
+            const linkId = parts[parts.length - 2];
             cb.checked = true;
             toggleItemCell(linkId, itemIdx, true);
         }
@@ -742,11 +1203,11 @@ function selectAllShortlistItems() {
 }
 
 function clearAllShortlistItems() {
-    document.querySelectorAll(`input[id^="cb_"]`).forEach(cb => {
+    document.querySelectorAll(`input[id^="cb_"], input[id^="mobile_cb_"]`).forEach(cb => {
         const parts = cb.id.split('_');
         if (parts.length >= 3) {
-            const linkId = parts[1];
-            const itemIdx = parts[2];
+            const itemIdx = parts[parts.length - 1];
+            const linkId = parts[parts.length - 2];
             cb.checked = false;
             toggleItemCell(linkId, itemIdx, false);
         }
@@ -762,17 +1223,22 @@ function updateVendorTotal(linkId) {
     let count = 0;
     document.querySelectorAll(`[id^="qty_${linkId}_"]`).forEach(el => {
         const parts = el.id.split('_');
-        const itemIdx = parts[2];
-        const cb = document.getElementById(`cb_${linkId}_${itemIdx}`);
+        const itemIdx = parts[parts.length - 1];
+        const cb = document.getElementById(`cb_${linkId}_${itemIdx}`) || document.getElementById(`mobile_cb_${linkId}_${itemIdx}`);
         if (cb && cb.checked) {
             count += 1;
             total += parseFloat(el.value || 0);
         }
     });
+    const summaryText = count > 0 ? `${total.toFixed(2)} (${count} item${count > 1 ? 's' : ''})` : '—';
     const allocEl = document.getElementById(`alloc_sum_${linkId}`);
-    if (allocEl) {
-        allocEl.textContent = count > 0 ? `${total.toFixed(2)} (${count} item${count > 1 ? 's' : ''})` : '—';
-    }
+    if (allocEl) allocEl.textContent = summaryText;
+    const mAllocEl = document.getElementById(`mobile_alloc_sum_${linkId}`);
+    if (mAllocEl) mAllocEl.textContent = summaryText;
+}
+
+function updateMobileVendorTotal(linkId) {
+    updateVendorTotal(linkId);
 }
 
 function recalculateAllVendorTotals() {
@@ -780,21 +1246,17 @@ function recalculateAllVendorTotals() {
         const linkId = col.dataset.linkId;
         if (linkId) updateVendorTotal(linkId);
     });
+    document.querySelectorAll('.mobile-vendor-card').forEach(card => {
+        const linkId = card.dataset.linkId;
+        if (linkId) updateVendorTotal(linkId);
+    });
 }
 
-// Client-side DOM sorting of vendor columns
+// -------------------------------------------------------------
+// Client-side DOM sorting of vendor columns & mobile cards
+// -------------------------------------------------------------
 function applyColumnSort(criteria) {
-    const table = document.getElementById('unified-matrix-table');
-    if (!table) return;
-
-    const theadRow = table.querySelector('thead tr');
-    const tbodyRows = table.querySelectorAll('tbody tr');
-    const tfootRow = table.querySelector('tfoot tr');
-
-    const vendorHeaders = Array.from(theadRow.querySelectorAll('.vendor-column'));
-    if (vendorHeaders.length <= 1) return;
-
-    vendorHeaders.sort((a, b) => {
+    const sortComparator = (a, b) => {
         if (criteria === 'price_asc') {
             const pa = parseFloat(a.dataset.price || '999999999');
             const pb = parseFloat(b.dataset.price || '999999999');
@@ -815,36 +1277,84 @@ function applyColumnSort(criteria) {
             return tb - ta;
         }
         return 0;
-    });
+    };
 
-    // Reorder thead
-    vendorHeaders.forEach(th => theadRow.appendChild(th));
+    // 1. Sort desktop table columns
+    const table = document.getElementById('unified-matrix-table');
+    if (table) {
+        const theadRow = table.querySelector('thead tr');
+        const tbodyRows = table.querySelectorAll('tbody tr');
+        const tfootRow = table.querySelector('tfoot tr');
 
-    // Reorder tbody cells for each row
-    tbodyRows.forEach(row => {
-        const cells = Array.from(row.querySelectorAll('.vendor-cell'));
-        const cellMap = {};
-        cells.forEach(c => { cellMap[c.dataset.linkId] = c; });
-        vendorHeaders.forEach(th => {
-            const linkId = th.dataset.linkId;
-            if (cellMap[linkId]) row.appendChild(cellMap[linkId]);
-        });
-    });
+        const vendorHeaders = Array.from(theadRow.querySelectorAll('.vendor-column'));
+        if (vendorHeaders.length > 1) {
+            vendorHeaders.sort(sortComparator);
 
-    // Reorder tfoot cells
-    if (tfootRow) {
-        const footCells = Array.from(tfootRow.querySelectorAll('.vendor-footer-cell'));
-        const footMap = {};
-        footCells.forEach(c => { footMap[c.dataset.linkId] = c; });
-        vendorHeaders.forEach(th => {
-            const linkId = th.dataset.linkId;
-            if (footMap[linkId]) tfootRow.appendChild(footMap[linkId]);
-        });
+            // Reorder thead
+            vendorHeaders.forEach(th => theadRow.appendChild(th));
+
+            // Reorder tbody cells for each row
+            tbodyRows.forEach(row => {
+                const cells = Array.from(row.querySelectorAll('.vendor-cell'));
+                const cellMap = {};
+                cells.forEach(c => { cellMap[c.dataset.linkId] = c; });
+                vendorHeaders.forEach(th => {
+                    const linkId = th.dataset.linkId;
+                    if (cellMap[linkId]) row.appendChild(cellMap[linkId]);
+                });
+            });
+
+            // Reorder tfoot cells
+            if (tfootRow) {
+                const footCells = Array.from(tfootRow.querySelectorAll('.vendor-footer-cell'));
+                const footMap = {};
+                footCells.forEach(c => { footMap[c.dataset.linkId] = c; });
+                vendorHeaders.forEach(th => {
+                    const linkId = th.dataset.linkId;
+                    if (footMap[linkId]) tfootRow.appendChild(footMap[linkId]);
+                });
+            }
+        }
+    }
+
+    // 2. Sort mobile cards in DOM
+    const mobileContainer = document.getElementById('mobile-vendor-cards-container');
+    if (mobileContainer) {
+        const cards = Array.from(mobileContainer.querySelectorAll('.mobile-vendor-card'));
+        if (cards.length > 1) {
+            cards.sort(sortComparator);
+            cards.forEach(card => mobileContainer.appendChild(card));
+        }
     }
 }
 
 document.addEventListener('DOMContentLoaded', () => {
     recalculateAllVendorTotals();
+
+    const form = document.getElementById('unifiedShortlistForm');
+    if (form) {
+        form.addEventListener('submit', prepareShortlistSubmit);
+    }
+});
+
+// Restore form inputs if restored from bfcache
+window.addEventListener('pageshow', (event) => {
+    if (event.persisted) {
+        const form = document.getElementById('unifiedShortlistForm');
+        if (form) {
+            form.querySelectorAll('input, select, textarea').forEach(el => {
+                if (el.id.startsWith('hidden_') || el.id.startsWith('mobile_hidden_')) {
+                    const parts = el.id.split('_');
+                    const itemIdx = parts[parts.length - 1];
+                    const linkId = parts[parts.length - 2];
+                    const cb = document.getElementById(`cb_${linkId}_${itemIdx}`) || document.getElementById(`mobile_cb_${linkId}_${itemIdx}`);
+                    el.disabled = !(cb && cb.checked);
+                } else {
+                    el.disabled = false;
+                }
+            });
+        }
+    }
 });
 </script>
 {% endblock %}

@@ -3,7 +3,7 @@
 {% block content %}
 <div class="slide-up max-w-5xl mx-auto">
     <div class="flex items-center gap-3 mb-5">
-        <a href="/requisitions/{{ req.id }}" class="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-sm shrink-0">
+        <a href="/requisitions/{{ req.id }}" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-sm shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
         </a>
         <div class="min-w-0 flex-1">
@@ -28,35 +28,42 @@
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1">Accepted Challan Number *</label>
                     <input type="text" name="challan_number" id="challan_number" required
-                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
+                           class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
                            placeholder="CH-2026-001" oninput="document.getElementById('hidden_invoice_number').value = this.value">
                     <input type="hidden" name="invoice_number" id="hidden_invoice_number">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 mb-1">QC Inspection Number</label>
                     <input type="text" name="qc_number"
-                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
+                           class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
                            placeholder="QC-001">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 mb-1">Receiver Reference Number</label>
                     <input type="text" name="receiver_number"
-                           class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
+                           class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
                            placeholder="RCV-001">
                 </div>
             </div>
         </div>
 
-        <!-- Per-Item Receiving Table -->
+        <!-- Per-Item Receiving Table (Single DOM Input instances for JS/FastAPI Array Contract) -->
         <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm mb-5">
-            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
-                <h2 class="text-sm font-bold text-slate-900">Item Receipt &amp; QC (পণ্য গ্রহণ ও মান যাচাই)</h2>
-                <p class="text-xs text-slate-500 mt-0.5">Enter the quantity received for each item. Rejected quantity is calculated automatically.</p>
+            <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900">Item Receipt &amp; QC (পণ্য গ্রহণ ও মান যাচাই)</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Enter the quantity received for each item. Rejected quantity is calculated automatically.</p>
+                </div>
+                <!-- Mobile horizontal swipe hint -->
+                <span class="inline-flex sm:hidden items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-1 rounded-lg border border-amber-200 shrink-0 self-start">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                    Swipe table to review QC fields
+                </span>
             </div>
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
+            <div class="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
+                <table class="w-full text-sm min-w-[720px]">
                     <thead>
-                        <tr class="border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                        <tr class="border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider bg-slate-50/50">
                             <th class="px-4 py-3 text-left">Item</th>
                             <th class="px-4 py-3 text-center">Ordered</th>
                             <th class="px-4 py-3 text-center">Received</th>
@@ -68,52 +75,53 @@
                     </thead>
                     <tbody class="divide-y divide-slate-100" id="itemsBody">
                         {% for item in receive_items %}
-                        <tr>
+                        <tr class="hover:bg-slate-50/60 transition">
                             <input type="hidden" name="item_index[]" value="{{ loop.index0 }}">
                             <input type="hidden" name="item_name[]" value="{{ item.name }}">
                             <input type="hidden" name="ordered_qty[]" value="{{ item.ordered_qty }}">
                             <input type="hidden" name="unit_price[]" value="{{ item.unit_price }}" id="price_{{ loop.index0 }}" data-price="{{ item.unit_price }}">
 
-                            <td class="px-4 py-3">
+                            <td class="px-4 py-3.5">
                                 <p class="font-semibold text-slate-900">{{ item.name }}</p>
                                 {% if item.description %}
                                 <p class="text-xs text-slate-500 mt-0.5">{{ item.description }}</p>
                                 {% endif %}
                             </td>
-                            <td class="px-4 py-3 text-center font-mono font-semibold text-slate-700">
+                            <td class="px-4 py-3.5 text-center font-mono font-semibold text-slate-700 whitespace-nowrap">
                                 {{ item.ordered_qty | qty_format }}
                             </td>
-                            <td class="px-4 py-3 text-center">
+                            <td class="px-4 py-3.5 text-center">
                                 <input type="number" name="received_qty[]" min="0"
                                        max="{{ item.ordered_qty }}" step="any"
                                        value="{{ item.ordered_qty }}"
+                                       inputmode="decimal"
                                        onchange="calcRow({{ loop.index0 }})"
                                        oninput="calcRow({{ loop.index0 }})"
-                                       class="w-24 px-2 py-1 border border-slate-200 rounded-lg text-sm text-center font-mono focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                       class="w-24 sm:w-28 min-h-[44px] px-2.5 py-2 border border-slate-300 rounded-xl text-base sm:text-sm text-center font-mono focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-sm">
                             </td>
-                            <td class="px-4 py-3 text-center">
-                                <span id="rejected_{{ loop.index0 }}" class="font-mono font-semibold text-red-600">0</span>
+                            <td class="px-4 py-3.5 text-center whitespace-nowrap">
+                                <span id="rejected_{{ loop.index0 }}" class="font-mono font-bold text-red-600 text-sm">0</span>
                                 <input type="hidden" name="rejected_qty[]" id="rejected_input_{{ loop.index0 }}" value="0">
                             </td>
-                            <td class="px-4 py-3 text-right font-mono text-slate-700">
+                            <td class="px-4 py-3.5 text-right font-mono text-slate-700 whitespace-nowrap">
                                 {{ item.unit_price | money_inr }}
                             </td>
-                            <td class="px-4 py-3 text-right">
-                                <span id="total_{{ loop.index0 }}" class="font-mono font-semibold text-slate-900">
+                            <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                                <span id="total_{{ loop.index0 }}" class="font-mono font-bold text-slate-900">
                                     {{ ((item.ordered_qty|float(0)) * (item.unit_price|float(0))) | money_inr }}
                                 </span>
                             </td>
-                            <td class="px-4 py-3">
+                            <td class="px-4 py-3.5">
                                 <input type="text" name="rejection_reason[]" placeholder="Optional"
-                                       class="w-full px-2 py-1 border border-slate-200 rounded-lg text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                       class="w-48 sm:w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl text-base sm:text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
                             </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                     <tfoot class="border-t-2 border-slate-200 bg-slate-50">
                         <tr>
-                            <td colspan="5" class="px-4 py-3 text-right font-bold text-slate-700">Accepted Challan Total:</td>
-                            <td class="px-4 py-3 text-right">
+                            <td colspan="5" class="px-4 py-3.5 text-right font-bold text-slate-700">Accepted Challan Total:</td>
+                            <td class="px-4 py-3.5 text-right whitespace-nowrap">
                                 <span id="grand_total" class="font-bold text-lg text-brand-700 font-mono">0.00</span>
                                 <input type="hidden" name="grand_total" id="grand_total_input" value="0">
                             </td>
@@ -130,25 +138,25 @@
             <p class="text-xs text-slate-500 mb-4">Upload the physical delivery Challan and delivery photos for official records.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                    <label class="block text-xs font-bold text-slate-800 mb-1">Delivery Photo <span class="text-red-600 font-bold">* (Mandatory)</span></label>
+                    <label class="block text-xs font-bold text-slate-800 mb-1.5">Delivery Photo <span class="text-red-600 font-bold">* (Mandatory)</span></label>
                     <input type="file" name="delivery_photo" accept="image/*" capture="environment" required
-                           class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100">
-                    <p class="text-[11px] text-slate-400 mt-1">Photo of delivered items at premises</p>
+                           class="w-full min-h-[44px] text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer">
+                    <p class="text-[11px] text-slate-400 mt-1.5">Photo of delivered items at premises</p>
                 </div>
                 <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                    <label class="block text-xs font-bold text-slate-800 mb-1">Upload Supplier Challan / Delivery Slip <span class="text-brand-600 font-semibold">(PDF/Image)</span></label>
+                    <label class="block text-xs font-bold text-slate-800 mb-1.5">Upload Supplier Challan / Delivery Slip <span class="text-brand-600 font-semibold">(PDF/Image)</span></label>
                     <input type="file" name="challan_file" accept=".pdf,image/*"
-                           class="w-full text-sm text-slate-600 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100">
-                    <p class="text-[11px] text-slate-400 mt-1">Scanned or photo copy of the physical Challan</p>
+                           class="w-full min-h-[44px] text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer">
+                    <p class="text-[11px] text-slate-400 mt-1.5">Scanned or photo copy of the physical Challan</p>
                 </div>
             </div>
         </div>
 
         <!-- QC Confirmation -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 mb-6 shadow-sm">
-            <label class="flex items-center gap-3 cursor-pointer">
+            <label class="flex items-center gap-3 cursor-pointer min-h-[44px]">
                 <input type="checkbox" name="qc_done" value="true"
-                       class="w-5 h-5 rounded text-brand-600 border-slate-300">
+                       class="w-5 h-5 rounded text-brand-600 border-slate-300 focus:ring-brand-500">
                 <div>
                     <p class="text-sm font-bold text-slate-900">Mark as QC Complete</p>
                     <p class="text-xs text-slate-500 mt-0.5">Check this to finalize the order, generate the Accepted Challan, and close the requisition.</p>
@@ -158,7 +166,7 @@
 
         <div class="mb-8">
             <label class="block text-sm font-bold text-slate-700 mb-2">Letterhead for Accepted Challan PDF</label>
-            <select name="letterhead_slot" class="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-brand-500 transition-colors">
+            <select name="letterhead_slot" class="w-full min-h-[44px] bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 text-base sm:text-sm focus:outline-none focus:border-brand-500 transition-colors">
                 <option value="">-- No Letterhead --</option>
                 {% for slot, name in letterheads.items() %}
                 <option value="{{ slot }}">{{ name }}</option>
@@ -168,7 +176,7 @@
         </div>
 
         <button type="submit"
-                class="w-full bg-brand-600 text-white py-3.5 rounded-2xl text-sm font-bold hover:bg-brand-700 transition shadow-sm active:scale-[0.98]">
+                class="w-full min-h-[48px] bg-brand-600 text-white py-3.5 rounded-2xl text-base sm:text-sm font-bold hover:bg-brand-700 transition shadow-sm active:scale-[0.98]">
             Submit Receiving Report &amp; Generate Accepted Challan
         </button>
     </form>

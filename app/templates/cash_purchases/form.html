@@ -7,7 +7,7 @@
 
     <!-- BREADCRUMB / HEADER -->
     <div class="flex items-center gap-3 mb-6">
-        <a href="/cash-purchases" class="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-xs shrink-0">
+        <a href="/cash-purchases" class="min-w-[44px] min-h-[44px] w-11 h-11 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-xs shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
         </a>
         <div>
@@ -50,7 +50,7 @@
 
                 <!-- Current file display if editing -->
                 {% if purchase and purchase.receipt_url %}
-                <div class="mb-4 p-3 bg-white rounded-xl border border-amber-200 flex items-center justify-between gap-3">
+                <div class="mb-4 p-3 bg-white rounded-xl border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div class="flex items-center gap-3 min-w-0">
                         <div class="w-10 h-10 rounded-lg bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0">
                             <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -64,13 +64,13 @@
                 </div>
                 {% endif %}
 
-                <!-- File input container with live image preview -->
+                <!-- File input container with live image preview and mobile camera capture support -->
                 <div>
                     <input type="file" name="receipt_image" id="receipt_image" accept="image/*,application/pdf"
                            {% if not purchase %}required{% endif %}
                            onchange="handleReceiptPreview(this)"
-                           class="block w-full text-xs text-slate-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-brand-600 file:text-white hover:file:bg-brand-700 file:cursor-pointer cursor-pointer border border-slate-300 rounded-xl bg-white p-1.5 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                    <span class="block text-[11px] text-slate-400 mt-1.5">Supported formats: JPG, PNG, WEBP, PDF (Max 10MB)</span>
+                           class="block w-full text-xs text-slate-500 file:mr-4 file:py-2.5 file:px-4 file:min-h-[44px] file:rounded-xl file:border-0 file:text-xs file:font-bold file:bg-brand-600 file:text-white hover:file:bg-brand-700 file:cursor-pointer cursor-pointer border border-slate-300 rounded-xl bg-white p-2 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    <span class="block text-[11px] text-slate-400 mt-1.5">Supported formats: JPG, PNG, WEBP, PDF (Max 10MB). Camera capture supported on mobile.</span>
                 </div>
 
                 <!-- Live Preview Canvas -->
@@ -91,7 +91,7 @@
                     </label>
                     <input type="text" name="title" required value="{{ purchase.title if purchase else '' }}"
                            placeholder="e.g. 5x Master Cartons & Packaging Straps from Local Market"
-                           class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
+                           class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
                 </div>
 
                 <!-- Total Amount in BDT -->
@@ -104,7 +104,7 @@
                         <input type="number" step="0.01" min="0.01" name="amount" required
                                value="{{ '%.2f'|format(purchase.amount|float) if purchase else '' }}"
                                placeholder="0.00"
-                               class="w-full pl-12 pr-4 py-2.5 border border-slate-300 rounded-xl text-sm font-mono font-bold focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
+                               class="w-full min-h-[44px] pl-12 pr-4 py-2.5 border border-slate-300 rounded-xl text-base sm:text-sm font-mono font-bold focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
                     </div>
                     <span class="text-[11px] text-slate-400 mt-1 block">Positive decimal amount paid in cash</span>
                 </div>
@@ -116,7 +116,7 @@
                     </label>
                     <input type="date" name="purchase_date" required
                            value="{{ purchase.purchase_date.strftime('%Y-%m-%d') if purchase else today_str }}"
-                           class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
+                           class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-300 rounded-xl text-base sm:text-sm focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
                     <span class="text-[11px] text-slate-400 mt-1 block">When the purchase actually took place</span>
                 </div>
             </div>
@@ -129,7 +129,7 @@
                         Registered Supplier (Optional)
                     </label>
                     <select name="vendor_id" id="vendor_select" onchange="autoFillSupplierName(this)"
-                            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-white text-slate-700">
+                            class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-300 rounded-xl text-base sm:text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-white text-slate-700">
                         <option value="">— Choose registered supplier or leave blank —</option>
                         {% for v in vendors %}
                         <option value="{{ v.id }}" data-name="{{ v.company_name }}" {% if purchase and purchase.vendor_id == v.id %}selected{% endif %}>
@@ -147,7 +147,7 @@
                     <input type="text" name="supplier_name" id="supplier_name_input"
                            value="{{ purchase.supplier_name if purchase else '' }}"
                            placeholder="e.g. New Market Plastic Corner"
-                           class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
+                           class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-300 rounded-xl text-base sm:text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
                 </div>
 
                 <!-- Cash Memo / Receipt Number -->
@@ -158,7 +158,7 @@
                     <input type="text" name="receipt_number"
                            value="{{ purchase.receipt_number if purchase and purchase.receipt_number else '' }}"
                            placeholder="e.g. CM-88912"
-                           class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
+                           class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-300 rounded-xl text-base sm:text-xs font-mono focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">
                     <span class="text-[11px] text-slate-400 mt-1 block">Printed receipt number helps avoid duplicate entries</span>
                 </div>
 
@@ -168,7 +168,7 @@
                         Expense Group / Category (Optional)
                     </label>
                     <select name="category_id"
-                            class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-white text-slate-700">
+                            class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-300 rounded-xl text-base sm:text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-white text-slate-700">
                         <option value="">— Uncategorized —</option>
                         {% for c in categories %}
                         <option value="{{ c.id }}" {% if purchase and purchase.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
@@ -183,17 +183,17 @@
                     Notes / Remarks (Optional)
                 </label>
                 <textarea name="notes" rows="3" placeholder="Enter any extra details, quantities bought, payment remarks, or justifications…"
-                          class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">{{ purchase.notes if purchase and purchase.notes else '' }}</textarea>
+                          class="w-full px-3.5 py-2.5 border border-slate-300 rounded-xl text-base sm:text-xs focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition">{{ purchase.notes if purchase and purchase.notes else '' }}</textarea>
             </div>
 
-            <!-- ACTION BUTTONS -->
-            <div class="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
+            <!-- ACTION BUTTONS: Full-width stacked on mobile, right-aligned on desktop -->
+            <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-3 pt-6 border-t border-slate-100">
                 <a href="{% if purchase %}/cash-purchases/{{ purchase.id }}{% else %}/cash-purchases{% endif %}"
-                   class="px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
+                   class="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 transition flex items-center justify-center active:scale-95 text-center">
                     Cancel
                 </a>
                 <button type="submit"
-                        class="px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
+                        class="w-full sm:w-auto min-h-[44px] px-6 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition shadow-xs active:scale-95 flex items-center justify-center">
                     {% if purchase %}Update Cash Purchase{% else %}Record Cash Purchase{% endif %}
                 </button>
             </div>

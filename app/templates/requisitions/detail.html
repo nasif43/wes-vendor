@@ -62,6 +62,7 @@
         border-radius: 0 !important;
     }
     #excel-items-table, .print-table {
+        display: table !important;
         width: 100% !important;
         min-width: 0 !important;
         max-width: 100% !important;
@@ -73,11 +74,19 @@
     .print-table thead {
         display: table-header-group !important;
     }
-    .print-table tr {
+    .print-table tbody {
+        display: table-row-group !important;
+    }
+    .print-table tr, .print-table .item-row {
+        display: table-row !important;
         page-break-inside: avoid !important;
         page-break-after: auto;
+        border: none !important;
+        background: transparent !important;
+        padding: 0 !important;
     }
     .print-table th {
+        display: table-cell !important;
         background-color: #f1f5f9 !important;
         color: #0f172a !important;
         border: 1px solid #334155 !important;
@@ -86,6 +95,7 @@
         font-weight: 700 !important;
     }
     .print-table td {
+        display: table-cell !important;
         border: 1px solid #64748b !important;
         padding: 4px 6px !important;
         font-size: 8pt !important;
@@ -93,8 +103,16 @@
         word-wrap: break-word !important;
         overflow-wrap: break-word !important;
         vertical-align: top !important;
+        background: transparent !important;
+    }
+    .print-table tfoot {
+        display: table-footer-group !important;
+    }
+    .print-table tfoot tr {
+        display: table-row !important;
     }
     .print-table tfoot td {
+        display: table-cell !important;
         background-color: #f8fafc !important;
         font-weight: 700 !important;
         border-top: 1.5px solid #0f172a !important;
@@ -175,7 +193,7 @@
          ════════════════════════════════════════════════════════════════════════ -->
     <div class="no-print flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div class="flex items-start sm:items-center gap-3 min-w-0">
-            <a href="/requisitions" class="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-xs shrink-0 mt-0.5 sm:mt-0" title="Back to Requisitions">
+            <a href="/requisitions" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-xs shrink-0 mt-0.5 sm:mt-0" title="Back to Requisitions">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             </a>
             <div class="min-w-0">
@@ -201,10 +219,10 @@
         </div>
 
         <!-- ACTION BUTTONS: Print, Edit Worksheet, Save, Cancel, Compare Quotations -->
-        <div class="flex flex-wrap items-center gap-2 self-start md:self-auto shrink-0">
+        <div class="flex flex-wrap items-center gap-2 self-start md:self-auto shrink-0 w-full sm:w-auto">
             <!-- 1. Print A4 View Button -->
             <button type="button" onclick="window.print()"
-                    class="inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
+                    class="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3.5 py-2.5 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
                 <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 🖨️ Print / A4 View
             </button>
@@ -212,26 +230,26 @@
             {% if is_editable %}
             <!-- 2. Edit Mode Toggle Button (Hidden while editing) -->
             <button type="button" id="btn-start-edit" onclick="toggleEditMode(true)"
-                    class="inline-flex items-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
+                    class="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 bg-brand-600 hover:bg-brand-700 text-white px-3.5 py-2.5 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/></svg>
                 ✏️ Edit Worksheet
             </button>
 
             <!-- 3. Save Changes Button (Visible only while editing) -->
             <button type="button" id="btn-save-edit" onclick="submitWorksheetForm()"
-                    class="hidden inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
+                    class="hidden min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                 💾 Save Worksheet
             </button>
 
             <!-- 4. Cancel Edit Button (Visible only while editing) -->
             <button type="button" id="btn-cancel-edit" onclick="toggleEditMode(false)"
-                    class="hidden inline-flex items-center gap-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
+                    class="hidden min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 bg-slate-200 hover:bg-slate-300 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
                 ✕ Cancel
             </button>
             {% elif has_submitted_quotes %}
             <!-- Locked Indicator when suppliers submitted quotes -->
-            <span class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200 select-none" title="Worksheet editing is locked because suppliers have submitted quotations.">
+            <span class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-500 border border-slate-200 select-none" title="Worksheet editing is locked because suppliers have submitted quotations.">
                 <svg class="w-3.5 h-3.5 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
                 🔒 Worksheet Locked (Quotes Submitted)
             </span>
@@ -240,7 +258,7 @@
             <!-- Compare Quotations Action (Clean Corporate Blue) -->
             {% if (status_str != 'draft' or submitted_count > 0) and user and user.can_see_quotes %}
             <a href="/quotations/compare/{{ req.id }}" id="btn-action-compare-quotes"
-               class="inline-flex items-center gap-2 bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm px-4 py-2 rounded-lg shadow-xs transition active:scale-95" title="Review and compare vendor quotations">
+               class="min-h-[44px] flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 bg-blue-700 hover:bg-blue-800 text-white font-bold text-xs sm:text-sm px-4 py-2.5 rounded-xl shadow-xs transition active:scale-95" title="Review and compare vendor quotations">
                 <svg class="w-4 h-4 text-blue-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
                 <span>Compare Quotations</span>
                 {% if submitted_count > 0 %}
@@ -257,29 +275,28 @@
          WORKSHEET FORM WRAPPER (POST to /requisitions/{id}/edit)
          ════════════════════════════════════════════════════════════════════════ -->
     <form method="post" action="/requisitions/{{ req.id }}/edit" id="requisitionWorksheetForm" class="space-y-6">
-
         <!-- GENERAL REQUISITION INFO & DELIVERY NOTES (Editable when in edit mode) -->
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 shadow-xs no-print">
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-6 shadow-xs no-print">
             <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
                 <div class="lg:col-span-2">
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                         Requisition / Project Title <span class="text-rose-500">*</span>
                     </label>
-                    <div id="view-title-box" class="px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900">
+                    <div id="view-title-box" class="px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-bold text-slate-900 min-h-[44px] flex items-center">
                         {{ req.title }}
                     </div>
                     <input type="text" name="title" id="edit-title-input" required value="{{ req.title }}"
-                           class="hidden w-full px-4 py-2.5 bg-white border border-brand-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                           class="hidden w-full px-4 py-2.5 bg-white border border-brand-300 rounded-xl text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 transition min-h-[44px]">
                 </div>
                 <div>
                     <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                         General Notes &amp; Delivery Instructions
                     </label>
-                    <div id="view-notes-box" class="px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 min-h-[42px] leading-relaxed">
+                    <div id="view-notes-box" class="px-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 min-h-[44px] leading-relaxed flex items-center">
                         {{ req.notes or '— No general notes specified —' }}
                     </div>
                     <textarea name="notes" id="edit-notes-input" rows="1" placeholder="Delivery timeline, payment terms, or special requirements..."
-                              class="hidden w-full px-4 py-2 bg-white border border-brand-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500 transition resize-y">{{ req.notes or '' }}</textarea>
+                              class="hidden w-full px-4 py-2 bg-white border border-brand-300 rounded-xl text-xs focus:outline-none focus:ring-2 focus:ring-brand-500 transition resize-y min-h-[44px]">{{ req.notes or '' }}</textarea>
                 </div>
             </div>
         </div>
@@ -290,9 +307,9 @@
              ════════════════════════════════════════════════════════════════════ -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <!-- Spreadsheet Toolbar (Screen Only) -->
-            <div class="no-print bg-slate-800 text-white px-6 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="no-print bg-slate-800 text-white px-4 py-3.5 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-3">
-                    <div class="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center font-black text-white text-xs shadow-xs">
+                    <div class="w-8 h-8 rounded-lg bg-emerald-600 flex items-center justify-center font-black text-white text-xs shadow-xs shrink-0">
                         XLS
                     </div>
                     <div>
@@ -303,23 +320,36 @@
                     </div>
                 </div>
 
-                <div class="flex items-center gap-3">
+                <div class="flex items-center gap-3 self-end sm:self-auto">
                     <!-- Add Row Button (Visible only while editing) -->
                     <button type="button" id="btn-add-row" onclick="addRow()"
-                            class="hidden inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
+                            class="hidden min-h-[44px] inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M12 4v16m8-8H4"/></svg>
                         + Add Row
                     </button>
-                    <span class="text-xs font-mono font-bold text-slate-300 bg-slate-800/80 px-2.5 py-1 rounded-lg border border-slate-700">
+                    <span class="text-xs font-mono font-bold text-slate-300 bg-slate-800/80 px-2.5 py-1.5 rounded-lg border border-slate-700">
                         <span id="items-count-badge">{{ req.items|length if req.items else (1 if req.title else 0) }}</span> Items
                     </span>
                 </div>
             </div>
 
+            <!-- Mobile Summary Banner (Line Item Cards Header) -->
+            <div class="block md:hidden mb-3 p-3 bg-blue-50/70 border border-blue-200/80 rounded-xl text-xs text-blue-900">
+                <div class="flex items-center justify-between">
+                    <span class="font-bold flex items-center gap-1.5">
+                        <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                        Specification Cards
+                    </span>
+                    <span class="font-mono font-bold bg-white text-blue-700 px-2 py-0.5 rounded border border-blue-200">
+                        {{ req.items|length if req.items else (1 if req.title else 0) }} Items
+                    </span>
+                </div>
+            </div>
+
             <!-- Spreadsheet Grid Table (Screen & Print Table) -->
-            <div class="overflow-x-auto">
-                <table class="print-table w-full text-left border-collapse min-w-[950px]" id="excel-items-table">
-                    <thead>
+            <div class="overflow-hidden md:overflow-x-auto">
+                <table class="print-table w-full text-left border-collapse block md:table min-w-full md:min-w-[950px]" id="excel-items-table">
+                    <thead class="hidden md:table-header-group">
                         <tr class="bg-slate-100 border-b border-slate-200 text-[11px] font-bold text-slate-600 uppercase tracking-wider select-none">
                             <th class="py-3 px-3 text-center w-12 border-r border-slate-200 bg-slate-200/70 print-col-index">#</th>
                             <th class="py-3 px-4 min-w-[280px] w-1/4 border-r border-slate-200 print-col-name">Item Name <span class="text-rose-500">*</span></th>
@@ -329,121 +359,145 @@
                             <th class="py-3 px-2 text-center w-14 col-action hidden no-print">Action</th>
                         </tr>
                     </thead>
-                    <tbody class="divide-y divide-slate-200 font-sans text-xs" id="items-body">
+                    <tbody class="block md:table-row-group p-3 sm:p-4 md:p-0 space-y-3 md:space-y-0 divide-y-0 md:divide-y md:divide-slate-200 font-sans text-xs bg-slate-50/50 md:bg-transparent" id="items-body">
                         {% if req.items %}
                             {% for item in req.items %}
-                            <tr class="item-row hover:bg-blue-50/20 transition group">
-                                <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-500 bg-slate-50/80 border-r border-slate-200 select-none row-index">
-                                    {{ loop.index }}
+                            <tr class="item-row grid grid-cols-2 gap-3 md:table-row md:gap-0 bg-white md:bg-transparent rounded-xl md:rounded-none border border-slate-200 md:border-0 p-3.5 md:p-0 shadow-xs md:shadow-none hover:bg-blue-50/20 transition group">
+                                <td class="col-span-1 order-1 flex items-center md:table-cell md:order-none py-2 px-3 md:py-2.5 md:px-3 bg-slate-100 md:bg-slate-50/80 rounded-lg md:rounded-none border border-slate-200 md:border-0 md:border-r md:border-slate-200 select-none text-xs md:text-center w-auto md:w-12">
+                                    <span class="md:hidden text-[11px] font-sans font-bold text-slate-500 mr-1.5 uppercase tracking-wider">Item #</span>
+                                    <span class="row-index font-mono font-bold text-slate-700 md:text-slate-500">{{ loop.index }}</span>
                                 </td>
                                 
                                 <!-- Item Name: View Cell vs Edit Input -->
-                                <td class="p-2.5 border-r border-slate-200 align-top">
-                                    <div class="cell-view font-bold text-slate-900 text-xs sm:text-sm">
-                                        {{ item.name }}
+                                <td class="col-span-2 order-3 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top">
+                                    <div class="cell-view">
+                                        <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Item Name</label>
+                                        <div class="font-bold text-slate-900 text-sm sm:text-base md:text-sm leading-snug">{{ item.name }}</div>
                                     </div>
                                     <div class="cell-edit hidden">
+                                        <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Item Name <span class="text-rose-500">*</span></label>
                                         <input type="text" name="item_name[]" value="{{ item.name }}" required placeholder="e.g. Item Name"
-                                               class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                                               class="w-full px-3 py-2.5 md:py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 transition min-h-[44px] md:min-h-0">
                                     </div>
                                 </td>
 
                                 <!-- Technical Specification: View Cell vs Edit Textarea -->
-                                <td class="p-2.5 border-r border-slate-200 align-top">
-                                    <div class="cell-view text-xs text-slate-700 whitespace-pre-line leading-relaxed">
-                                        {{ item.description or '—' }}
+                                <td class="col-span-2 order-4 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top">
+                                    <div class="cell-view">
+                                        <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Specification / Details</label>
+                                        <div class="text-xs text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 md:bg-transparent p-2.5 md:p-0 rounded-lg md:rounded-none border border-slate-100 md:border-0">{{ item.description or '—' }}</div>
                                     </div>
                                     <div class="cell-edit hidden">
+                                        <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Specification / Dimensions / Technical Details</label>
                                         <textarea name="item_desc[]" rows="2" placeholder="Technical specifications, dimensions, material..."
-                                                  class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500 transition resize-y">{{ item.description or '' }}</textarea>
+                                                  class="w-full px-3 py-2 md:py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500 transition resize-y">{{ item.description or '' }}</textarea>
                                     </div>
                                 </td>
 
                                 <!-- Quantity: View Cell vs Edit Input -->
-                                <td class="p-2.5 border-r border-slate-200 align-top text-center">
-                                    <div class="cell-view font-mono font-bold text-slate-900 text-xs sm:text-sm">
-                                        {{ item.qty | qty_format }}
+                                <td class="col-span-1 order-5 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top md:text-center">
+                                    <div class="cell-view">
+                                        <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Quantity</label>
+                                        <div class="font-mono font-bold text-slate-900 text-sm md:text-center">{{ item.qty | qty_format }}</div>
                                     </div>
                                     <div class="cell-edit hidden">
+                                        <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Quantity <span class="text-rose-500">*</span></label>
                                         <input type="number" name="item_qty[]" value="{{ item.qty }}" required min="0.01" step="any" placeholder="1"
-                                               class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-bold font-mono text-slate-900 qty-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+                                               class="w-full px-2.5 py-2.5 md:py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-bold font-mono text-slate-900 qty-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition min-h-[44px] md:min-h-0"
                                                oninput="updateTotals()">
                                     </div>
                                 </td>
 
                                 <!-- Unit: View Cell vs Edit Input -->
-                                <td class="p-2.5 border-r border-slate-200 align-top text-center">
+                                <td class="col-span-1 order-6 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top md:text-center">
                                     <div class="cell-view">
-                                        <span class="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-medium text-xs border border-slate-200">
-                                            {{ item.unit or req.unit or '—' }}
-                                        </span>
+                                        <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Unit</label>
+                                        <div>
+                                            <span class="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-medium text-xs border border-slate-200">
+                                                {{ item.unit or req.unit or '—' }}
+                                            </span>
+                                        </div>
                                     </div>
                                     <div class="cell-edit hidden">
+                                        <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Unit</label>
                                         <input type="text" name="item_unit[]" value="{{ item.unit or req.unit or '' }}" placeholder="pcs, bags, Set..."
-                                               class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-medium text-slate-700 unit-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+                                               class="w-full px-2.5 py-2.5 md:py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-medium text-slate-700 unit-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition min-h-[44px] md:min-h-0"
                                                onkeydown="handleUnitKeydown(event, this)">
                                     </div>
                                 </td>
 
                                 <!-- Action (Edit Mode Delete Row) -->
-                                <td class="p-2 text-center align-middle col-action hidden no-print">
+                                <td class="col-span-1 order-2 flex justify-end items-center md:table-cell md:order-none p-0 md:p-2 md:text-center md:align-middle w-auto md:w-14 col-action hidden no-print">
                                     <button type="button" onclick="removeRow(this)" title="Remove line item"
-                                            class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition active:scale-95">
-                                        ✕
+                                            class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 md:bg-transparent md:text-slate-400 md:hover:text-rose-600 md:hover:bg-rose-50 md:w-8 md:h-8 md:min-w-0 md:min-h-0 md:p-0 transition active:scale-95 text-xs font-semibold">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        <span class="md:hidden">Delete</span>
                                     </button>
                                 </td>
                             </tr>
                             {% endfor %}
                         {% else %}
                             <!-- Single Item Legacy Requisition Format -->
-                            <tr class="item-row hover:bg-blue-50/20 transition group">
-                                <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-500 bg-slate-50/80 border-r border-slate-200 select-none row-index">
-                                    1
+                            <tr class="item-row grid grid-cols-2 gap-3 md:table-row md:gap-0 bg-white md:bg-transparent rounded-xl md:rounded-none border border-slate-200 md:border-0 p-3.5 md:p-0 shadow-xs md:shadow-none hover:bg-blue-50/20 transition group">
+                                <td class="col-span-1 order-1 flex items-center md:table-cell md:order-none py-2 px-3 md:py-2.5 md:px-3 bg-slate-100 md:bg-slate-50/80 rounded-lg md:rounded-none border border-slate-200 md:border-0 md:border-r md:border-slate-200 select-none text-xs md:text-center w-auto md:w-12">
+                                    <span class="md:hidden text-[11px] font-sans font-bold text-slate-500 mr-1.5 uppercase tracking-wider">Item #</span>
+                                    <span class="row-index font-mono font-bold text-slate-700 md:text-slate-500">1</span>
                                 </td>
-                                <td class="p-2.5 border-r border-slate-200 align-top">
-                                    <div class="cell-view font-bold text-slate-900 text-xs sm:text-sm">
-                                        {{ req.title }}
+                                <td class="col-span-2 order-3 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top">
+                                    <div class="cell-view">
+                                        <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Item Name</label>
+                                        <div class="font-bold text-slate-900 text-sm sm:text-base md:text-sm leading-snug">{{ req.title }}</div>
                                     </div>
                                     <div class="cell-edit hidden">
+                                        <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Item Name <span class="text-rose-500">*</span></label>
                                         <input type="text" name="item_name[]" value="{{ req.title }}" required placeholder="e.g. Item Name"
-                                               class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                                               class="w-full px-3 py-2.5 md:py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 transition min-h-[44px] md:min-h-0">
                                     </div>
                                 </td>
-                                <td class="p-2.5 border-r border-slate-200 align-top">
-                                    <div class="cell-view text-xs text-slate-700 whitespace-pre-line leading-relaxed">
-                                        {{ req.item_description or '—' }}
+                                <td class="col-span-2 order-4 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top">
+                                    <div class="cell-view">
+                                        <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Specification / Details</label>
+                                        <div class="text-xs text-slate-700 whitespace-pre-line leading-relaxed bg-slate-50 md:bg-transparent p-2.5 md:p-0 rounded-lg md:rounded-none border border-slate-100 md:border-0">{{ req.item_description or '—' }}</div>
                                     </div>
                                     <div class="cell-edit hidden">
+                                        <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Specification / Dimensions / Technical Details</label>
                                         <textarea name="item_desc[]" rows="2" placeholder="Technical specifications, dimensions, material..."
-                                                  class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500 transition resize-y">{{ req.item_description or '' }}</textarea>
+                                                  class="w-full px-3 py-2 md:py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500 transition resize-y">{{ req.item_description or '' }}</textarea>
                                     </div>
                                 </td>
-                                <td class="p-2.5 border-r border-slate-200 align-top text-center">
-                                    <div class="cell-view font-mono font-bold text-slate-900 text-xs sm:text-sm">
-                                        {{ req.quantity | qty_format }}
+                                <td class="col-span-1 order-5 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top md:text-center">
+                                    <div class="cell-view">
+                                        <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Quantity</label>
+                                        <div class="font-mono font-bold text-slate-900 text-sm md:text-center">{{ req.quantity | qty_format }}</div>
                                     </div>
                                     <div class="cell-edit hidden">
+                                        <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Quantity <span class="text-rose-500">*</span></label>
                                         <input type="number" name="item_qty[]" value="{{ req.quantity }}" required min="0.01" step="any" placeholder="1"
-                                               class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-bold font-mono text-slate-900 qty-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+                                               class="w-full px-2.5 py-2.5 md:py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-bold font-mono text-slate-900 qty-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition min-h-[44px] md:min-h-0"
                                                oninput="updateTotals()">
                                     </div>
                                 </td>
-                                <td class="p-2.5 border-r border-slate-200 align-top text-center">
+                                <td class="col-span-1 order-6 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top md:text-center">
                                     <div class="cell-view">
-                                        <span class="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-medium text-xs border border-slate-200">
-                                            {{ req.unit or '—' }}
-                                        </span>
+                                        <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Unit</label>
+                                        <div>
+                                            <span class="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-medium text-xs border border-slate-200">
+                                                {{ req.unit or '—' }}
+                                            </span>
+                                        </div>
                                     </div>
                                     <div class="cell-edit hidden">
+                                        <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Unit</label>
                                         <input type="text" name="item_unit[]" value="{{ req.unit or '' }}" placeholder="pcs, bags, Set..."
-                                               class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-medium text-slate-700 unit-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+                                               class="w-full px-2.5 py-2.5 md:py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-medium text-slate-700 unit-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition min-h-[44px] md:min-h-0"
                                                onkeydown="handleUnitKeydown(event, this)">
                                     </div>
                                 </td>
-                                <td class="p-2 text-center align-middle col-action hidden no-print">
+                                <td class="col-span-1 order-2 flex justify-end items-center md:table-cell md:order-none p-0 md:p-2 md:text-center md:align-middle w-auto md:w-14 col-action hidden no-print">
                                     <button type="button" onclick="removeRow(this)" title="Remove line item"
-                                            class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition active:scale-95">
-                                        ✕
+                                            class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 md:bg-transparent md:text-slate-400 md:hover:text-rose-600 md:hover:bg-rose-50 md:w-8 md:h-8 md:min-w-0 md:min-h-0 md:p-0 transition active:scale-95 text-xs font-semibold">
+                                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                                        <span class="md:hidden">Delete</span>
                                     </button>
                                 </td>
                             </tr>
@@ -451,21 +505,21 @@
                     </tbody>
 
                     <!-- SUMMARY TOTALS FOOTER -->
-                    <tfoot class="bg-slate-100 border-t-2 border-slate-300 text-xs font-bold text-slate-800">
-                        <tr>
-                            <td colspan="3" class="py-3 px-4 text-right border-r border-slate-200">
+                    <tfoot class="block md:table-footer-group bg-slate-50 md:bg-slate-100 border-t border-slate-200 md:border-t-2 md:border-slate-300 text-xs font-bold text-slate-800 p-3 rounded-xl md:rounded-none">
+                        <tr class="flex flex-col sm:flex-row md:table-row p-3 md:p-0 gap-2 md:gap-0">
+                            <td colspan="3" class="flex justify-between items-center md:table-cell py-1.5 md:py-3 px-3 md:px-4 md:text-right md:border-r border-slate-200">
                                 <span class="uppercase tracking-wider text-[11px] text-slate-500 mr-2">Worksheet Summary:</span>
-                                <span id="total-rows" class="text-slate-900 font-bold font-mono">
-                                    {{ req.items|length if req.items else (1 if req.title else 0) }}
-                                </span> Line Item(s)
+                                <span><span id="total-rows" class="text-slate-900 font-bold font-mono">{{ req.items|length if req.items else (1 if req.title else 0) }}</span> Line Item(s)</span>
                             </td>
-                            <td class="py-3 px-3 text-center border-r border-slate-200 font-mono text-brand-700 font-extrabold text-sm" id="total-qty">
-                                {{ req.quantity | qty_format }}
+                            <td class="flex justify-between items-center md:table-cell py-1.5 md:py-3 px-3 md:px-3 text-center md:border-r border-slate-200 font-mono text-brand-700 font-extrabold text-sm">
+                                <span class="md:hidden font-sans font-bold text-slate-700">Total Quantity:</span>
+                                <span id="total-qty">{{ req.quantity | qty_format }}</span>
                             </td>
-                            <td class="py-3 px-3 text-center text-slate-500 text-xs font-medium">
-                                {{ req.unit or 'Total Units' }}
+                            <td class="flex justify-between items-center md:table-cell py-1.5 md:py-3 px-3 md:px-3 text-center text-slate-500 text-xs font-medium">
+                                <span class="md:hidden font-sans font-bold text-slate-700">Units:</span>
+                                <span>{{ req.unit or 'Total Units' }}</span>
                             </td>
-                            <td class="p-2 col-action hidden no-print"></td>
+                            <td class="hidden md:table-cell p-2 col-action hidden no-print"></td>
                         </tr>
                     </tfoot>
                 </table>
@@ -549,7 +603,7 @@
 
             <!-- ACCEPTED CHALLAN LINK — for closed/QC-done requisitions -->
             {% if req.qc_done or status_str == 'closed' %}
-            <a href="/requisitions/{{ req.id }}/challan" class="flex items-center justify-between bg-white border border-slate-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-xs transition shadow-2xs group active:scale-[0.98]">
+            <a href="/requisitions/{{ req.id }}/challan" class="min-h-[44px] flex items-center justify-between bg-white border border-slate-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-xs transition shadow-2xs group active:scale-[0.98]">
                 <div class="flex items-center gap-3">
                     <div class="w-9 h-9 rounded-xl bg-blue-50 flex items-center justify-center">
                         <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
@@ -577,7 +631,7 @@
                 <h3 class="text-sm font-bold text-slate-900 mb-1">Unlisted Supplier Quote</h3>
                 <p class="text-xs text-slate-400 mb-3">Generate a quote submission link for a new or unlisted supplier.</p>
                 <form method="post" action="/requisitions/{{ req.id }}/add-temporary-vendor">
-                    <button type="submit" class="w-full bg-slate-800 text-white py-2.5 rounded-xl text-xs font-bold hover:bg-slate-900 transition shadow-xs active:scale-[0.98]">
+                    <button type="submit" class="w-full min-h-[44px] bg-slate-800 text-white py-2.5 px-4 rounded-xl text-xs font-bold hover:bg-slate-900 transition shadow-xs active:scale-[0.98] flex items-center justify-center">
                         + Generate Temporary Link
                     </button>
                 </form>
@@ -591,7 +645,7 @@
 
             <!-- ACTION BUTTON: Invite Suppliers & Send RFQ -->
             {% if status_str in ('draft', 'new', 'in_progress', 'negotiating') and user and (user.is_procurement or req.created_by == user.id) %}
-            <a href="/requisitions/{{ req.id }}/select-vendors" class="flex items-center justify-center gap-2 bg-brand-600 text-white py-3 px-4 rounded-xl text-sm font-bold hover:bg-brand-700 transition shadow-xs active:scale-[0.98]">
+            <a href="/requisitions/{{ req.id }}/select-vendors" class="min-h-[44px] flex items-center justify-center gap-2 bg-brand-600 text-white py-3 px-4 rounded-xl text-sm font-bold hover:bg-brand-700 transition shadow-xs active:scale-[0.98]">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                 Invite Suppliers &amp; Send RFQ Link
             </a>
@@ -600,11 +654,11 @@
             <!-- ACTION BUTTONS: QC & Delivery Operations -->
             {% if status_str in ('work_order_issued', 'submitted') and user and user.can_perform_qc %}
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <a href="/requisitions/{{ req.id }}/receive" class="flex items-center justify-center gap-2 bg-blue-600 text-white py-3 px-4 rounded-xl text-sm font-bold hover:bg-blue-700 transition shadow-xs active:scale-[0.98]">
+                <a href="/requisitions/{{ req.id }}/receive" class="min-h-[44px] flex items-center justify-center gap-2 bg-blue-600 text-white py-3 px-4 rounded-xl text-sm font-bold hover:bg-blue-700 transition shadow-xs active:scale-[0.98]">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                     🚚 Record Delivery
                 </a>
-                <a href="/requisitions/{{ req.id }}/receive?qc=1" class="flex items-center justify-center gap-2 bg-emerald-600 text-white py-3 px-4 rounded-xl text-sm font-bold hover:bg-emerald-700 transition shadow-xs active:scale-[0.98]">
+                <a href="/requisitions/{{ req.id }}/receive?qc=1" class="min-h-[44px] flex items-center justify-center gap-2 bg-emerald-600 text-white py-3 px-4 rounded-xl text-sm font-bold hover:bg-emerald-700 transition shadow-xs active:scale-[0.98]">
                     <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                     ✅ Receive &amp; Do QC
                 </a>
@@ -612,17 +666,17 @@
             {% endif %}
 
             {% if status_str in ('receiving', 'received') and user and user.can_perform_qc %}
-            <a href="/requisitions/{{ req.id }}/receive?qc=1" class="flex items-center justify-center gap-2 bg-emerald-600 text-white py-3 rounded-xl text-sm font-bold hover:bg-emerald-700 transition shadow-xs active:scale-[0.98]">
+            <a href="/requisitions/{{ req.id }}/receive?qc=1" class="min-h-[44px] flex items-center justify-center gap-2 bg-emerald-600 text-white py-3 px-4 rounded-xl text-sm font-bold hover:bg-emerald-700 transition shadow-xs active:scale-[0.98]">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                 ✅ Perform Quality Control (QC) Inspection
             </a>
             {% endif %}
 
-            <!-- SUPPLIERS CONTACTED LIST -->
+            <!-- SUPPLIERS CONTACTED LIST (RESPONSIVE STACKED CARDS) -->
             {% if not user or role_str != 'qc_receiver' %}
             {% set any_submitted = req.vendor_links | selectattr('status', 'equalto', 'submitted') | list | length > 0 %}
             <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
-                <div class="flex items-center justify-between p-4 border-b border-slate-100 bg-slate-50/70">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 border-b border-slate-100 bg-slate-50/70 gap-3">
                     <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
                         <span>Suppliers Contacted</span>
                         {% if req.vendor_links %}
@@ -631,9 +685,9 @@
                     </h2>
                     <div class="flex items-center gap-2">
                         {% if any_submitted and (user.can_see_quotes or user.has_management_authority) %}
-                        <form method="post" action="/requisitions/{{ req.id }}/forward-quotes-cc" class="inline"
+                        <form method="post" action="/requisitions/{{ req.id }}/forward-quotes-cc" class="inline w-full sm:w-auto"
                               onsubmit="return confirm('Forward all submitted quotations and PDFs to management CC addresses?')">
-                            <button type="submit" class="text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-xl border border-blue-200 transition active:scale-95 flex items-center gap-1.5 shadow-2xs"
+                            <button type="submit" class="w-full sm:w-auto min-h-[44px] text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3.5 py-2 rounded-xl border border-blue-200 transition active:scale-95 flex items-center justify-center gap-1.5 shadow-2xs"
                                     title="Forward all submitted quotations and PDFs to management CC addresses">
                                 <svg class="w-3.5 h-3.5 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                                 Forward All to CCs
@@ -651,13 +705,13 @@
 
                 <div class="divide-y divide-slate-100 text-xs">
                     {% for link in sorted_links %}
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 hover:bg-slate-50/60 transition gap-3">
+                    <div class="flex flex-col md:flex-row md:items-center justify-between p-4 hover:bg-slate-50/60 transition gap-3.5">
                         <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-8 h-8 rounded-lg bg-slate-100 text-slate-700 font-bold flex items-center justify-center shrink-0 border border-slate-200">
+                            <div class="w-10 h-10 rounded-xl bg-slate-100 text-slate-700 font-bold flex items-center justify-center shrink-0 border border-slate-200 text-sm">
                                 {{ link.vendor.company_name[:2] | upper }}
                             </div>
                             <div class="min-w-0">
-                                <div class="font-bold text-slate-900 truncate flex items-center gap-1.5">
+                                <div class="font-bold text-slate-900 truncate flex items-center gap-1.5 text-sm">
                                     {{ link.vendor.company_name }}
                                     {% if link.negotiation_version == 2 %}
                                     <span class="text-[10px] text-amber-700 font-bold px-1.5 py-0.5 rounded bg-amber-50 border border-amber-200">v2</span>
@@ -666,60 +720,59 @@
                                     <span class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-200">Shortlisted</span>
                                     {% endif %}
                                 </div>
-                                <div class="text-[11px] text-slate-400 truncate">{{ link.vendor.contact_email }}</div>
+                                <div class="text-xs text-slate-400 truncate mt-0.5">{{ link.vendor.contact_email }}</div>
                             </div>
                         </div>
 
-                        <div class="flex flex-wrap items-center gap-2 shrink-0">
+                        <div class="flex flex-wrap items-center gap-2 pt-2 md:pt-0 border-t border-slate-100 md:border-0">
                             {% set issued_wo = work_order_by_link.get(link.id) if work_order_by_link else none %}
                             {% if issued_wo %}
-                            <a href="/work-orders/{{ issued_wo.id }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">
+                            <a href="/work-orders/{{ issued_wo.id }}" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                {{ issued_wo.reference_code }}
+                                <span>{{ issued_wo.reference_code }}</span>
                             </a>
-                            <a href="/work-orders/{{ issued_wo.id }}/pdf" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition" title="Download Work Order PDF">
+                            <a href="/work-orders/{{ issued_wo.id }}/pdf" target="_blank" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition" title="Download Work Order PDF">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                PO PDF
+                                <span>PO PDF</span>
                             </a>
                             {% endif %}
 
                             {% if req_status_str == 'awarded' and (user.is_procurement or user.role == 'admin') and not issued_wo and (link.is_shortlisted or (decision and decision.winning_vendor_id == link.vendor_id)) %}
-                            <form method="post" action="/work-orders/issue/{{ req.id }}/{{ link.id }}" class="flex items-center gap-1.5">
-                                <select name="letterhead_slot" class="text-xs border-slate-300 rounded-lg px-2 py-1 bg-white">
+                            <form method="post" action="/work-orders/issue/{{ req.id }}/{{ link.id }}" class="flex flex-wrap items-center gap-1.5">
+                                <select name="letterhead_slot" class="min-h-[44px] text-xs border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                                     {% for slot, name in letterheads.items() %}
                                     <option value="{{ slot }}">{{ name }}</option>
                                     {% endfor %}
                                 </select>
-                                <button type="submit" class="bg-brand-600 text-white px-2.5 py-1.5 rounded-lg text-xs font-bold hover:bg-brand-700 transition">Issue WO</button>
+                                <button type="submit" class="min-h-[44px] bg-brand-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-brand-700 transition">Issue WO</button>
                             </form>
                             {% endif %}
 
                             {% if not is_awarded and link.status != 'submitted' %}
                             <form method="post" action="/requisitions/{{ req.id }}/resend-link/{{ link.id }}" class="inline">
-                                <button type="submit" class="text-xs text-amber-700 bg-amber-50 hover:bg-amber-100 px-2.5 py-1.5 rounded-lg border border-amber-200 transition active:scale-95 flex items-center gap-1" title="Resend Quote Link Email">
+                                <button type="submit" class="min-h-[44px] text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 px-3 py-2 rounded-xl border border-amber-200 transition active:scale-95 flex items-center justify-center gap-1.5" title="Resend Quote Link Email">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                                    Resend
+                                    <span>Resend</span>
                                 </button>
                             </form>
                             <button type="button"
                                     onclick="navigator.clipboard.writeText('{{ request.base_url }}vendor-quote/{{ link.unique_link_token }}');const t=this;const o=t.innerHTML;t.innerHTML='Copied!';setTimeout(()=>t.innerHTML=o,2000)"
-                                    class="text-xs text-brand-600 bg-brand-50 hover:bg-brand-100 px-2.5 py-1.5 rounded-lg border border-brand-200 transition active:scale-95 flex items-center gap-1" title="Copy Direct Quote Link">
+                                    class="min-h-[44px] text-xs font-bold text-brand-600 bg-brand-50 hover:bg-brand-100 px-3 py-2 rounded-xl border border-brand-200 transition active:scale-95 flex items-center justify-center gap-1.5" title="Copy Direct Quote Link">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/></svg>
-                                Link
+                                <span>Copy Link</span>
                             </button>
                             {% endif %}
 
                             {% if link.status == 'submitted' and (user.can_see_quotes or user.has_management_authority) %}
-                            <form method="post" action="/quotations/detail/{{ link.id }}/forward-cc" class="inline"
-                                  onsubmit="return confirm('Forward quotation copy & PDF for {{ link.vendor.company_name }} to management CC addresses?')">
-                                <button type="submit" class="text-xs text-blue-600 bg-blue-50 hover:bg-blue-100 px-2.5 py-1.5 rounded-lg border border-blue-200 transition active:scale-95 flex items-center gap-1" title="Forward quotation & PDF to management CCs">
+                            <form method="post" action="/quotations/detail/{{ link.id }}/forward-cc" class="inline">
+                                <button type="submit" class="min-h-[44px] text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-xl border border-blue-200 transition active:scale-95 flex items-center justify-center gap-1.5" title="Forward quotation & PDF to management CCs">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                                    Forward CC
+                                    <span>Forward CC</span>
                                 </button>
                             </form>
                             {% endif %}
 
-                            <span class="text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wide
+                            <span class="min-h-[32px] inline-flex items-center text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wide
                                 {% if link.status == 'pending' %}bg-amber-100 text-amber-800 border border-amber-200
                                 {% elif link.status == 'submitted' %}bg-emerald-100 text-emerald-800 border border-emerald-200
                                 {% elif link.status == 'flagged' %}bg-rose-100 text-rose-800 border border-rose-200
@@ -841,47 +894,65 @@ function addRow() {
     const rowCount = tbody.querySelectorAll('.item-row').length + 1;
 
     const tr = document.createElement('tr');
-    tr.className = 'item-row hover:bg-blue-50/20 transition group';
+    tr.className = 'item-row grid grid-cols-2 gap-3 md:table-row md:gap-0 bg-white md:bg-transparent rounded-xl md:rounded-none border border-slate-200 md:border-0 p-3.5 md:p-0 shadow-xs md:shadow-none hover:bg-blue-50/20 transition group';
     tr.innerHTML = `
-        <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-500 bg-slate-50/80 border-r border-slate-200 select-none row-index">
-            ${rowCount}
+        <td class="col-span-1 order-1 flex items-center md:table-cell md:order-none py-2 px-3 md:py-2.5 md:px-3 bg-slate-100 md:bg-slate-50/80 rounded-lg md:rounded-none border border-slate-200 md:border-0 md:border-r md:border-slate-200 select-none text-xs md:text-center w-auto md:w-12">
+            <span class="md:hidden text-[11px] font-sans font-bold text-slate-500 mr-1.5 uppercase tracking-wider">Item #</span>
+            <span class="row-index font-mono font-bold text-slate-700 md:text-slate-500">${rowCount}</span>
         </td>
-        <td class="p-2.5 border-r border-slate-200 align-top">
-            <div class="cell-view font-bold text-slate-900 text-xs sm:text-sm hidden">New Item</div>
+        <td class="col-span-2 order-3 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top">
+            <div class="cell-view font-bold text-slate-900 text-sm sm:text-base md:text-sm leading-snug hidden">
+                <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Item Name</label>
+                New Item
+            </div>
             <div class="cell-edit">
+                <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Item Name <span class="text-rose-500">*</span></label>
                 <input type="text" name="item_name[]" required placeholder="e.g. Item Name"
-                       class="w-full px-3 py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                       class="w-full px-3 py-2.5 md:py-2 bg-white border border-slate-300 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 transition min-h-[44px] md:min-h-0">
             </div>
         </td>
-        <td class="p-2.5 border-r border-slate-200 align-top">
-            <div class="cell-view text-xs text-slate-700 whitespace-pre-line leading-relaxed hidden">—</div>
+        <td class="col-span-2 order-4 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top">
+            <div class="cell-view text-xs text-slate-700 whitespace-pre-line leading-relaxed hidden">
+                <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Specification / Details</label>
+                —
+            </div>
             <div class="cell-edit">
+                <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Specification / Dimensions / Technical Details</label>
                 <textarea name="item_desc[]" rows="2" placeholder="Technical specifications, dimensions, material..."
-                          class="w-full px-3 py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500 transition resize-y"></textarea>
+                          class="w-full px-3 py-2 md:py-1.5 bg-white border border-slate-300 rounded-lg text-xs text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-brand-500 transition resize-y"></textarea>
             </div>
         </td>
-        <td class="p-2.5 border-r border-slate-200 align-top text-center">
-            <div class="cell-view font-mono font-bold text-slate-900 text-xs sm:text-sm hidden">1</div>
+        <td class="col-span-1 order-5 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top md:text-center">
+            <div class="cell-view font-mono font-bold text-slate-900 text-sm md:text-center hidden">
+                <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Quantity</label>
+                1
+            </div>
             <div class="cell-edit">
+                <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Quantity <span class="text-rose-500">*</span></label>
                 <input type="number" name="item_qty[]" value="1" required min="0.01" step="any" placeholder="1"
-                       class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-bold font-mono text-slate-900 qty-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+                       class="w-full px-2.5 py-2.5 md:py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-bold font-mono text-slate-900 qty-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition min-h-[44px] md:min-h-0"
                        oninput="updateTotals()">
             </div>
         </td>
-        <td class="p-2.5 border-r border-slate-200 align-top text-center">
+        <td class="col-span-1 order-6 md:table-cell md:order-none p-0 md:p-2.5 border-0 md:border-r md:border-slate-200 align-top md:text-center">
             <div class="cell-view hidden">
-                <span class="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-medium text-xs border border-slate-200">pcs</span>
+                <label class="block md:hidden text-xs font-bold text-slate-500 uppercase tracking-wider mb-1">Unit</label>
+                <div>
+                    <span class="inline-block px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-medium text-xs border border-slate-200">pcs</span>
+                </div>
             </div>
             <div class="cell-edit">
+                <label class="block md:hidden text-xs font-bold text-slate-700 mb-1">Unit</label>
                 <input type="text" name="item_unit[]" value="" placeholder="pcs, bags, Set..."
-                       class="w-full px-2.5 py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-medium text-slate-700 unit-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition"
+                       class="w-full px-2.5 py-2.5 md:py-2 bg-white border border-slate-300 rounded-lg text-xs text-center font-medium text-slate-700 unit-input focus:outline-none focus:ring-2 focus:ring-brand-500 transition min-h-[44px] md:min-h-0"
                        onkeydown="handleUnitKeydown(event, this)">
             </div>
         </td>
-        <td class="p-2 text-center align-middle col-action no-print">
+        <td class="col-span-1 order-2 flex justify-end items-center md:table-cell md:order-none p-0 md:p-2 md:text-center md:align-middle w-auto md:w-14 col-action no-print">
             <button type="button" onclick="removeRow(this)" title="Remove line item"
-                    class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition active:scale-95">
-                ✕
+                    class="min-w-[44px] min-h-[44px] inline-flex items-center justify-center gap-1 px-3 py-2 rounded-lg text-rose-600 bg-rose-50 hover:bg-rose-100 md:bg-transparent md:text-slate-400 md:hover:text-rose-600 md:hover:bg-rose-50 md:w-8 md:h-8 md:min-w-0 md:min-h-0 md:p-0 transition active:scale-95 text-xs font-semibold">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                <span class="md:hidden">Delete</span>
             </button>
         </td>
     `;

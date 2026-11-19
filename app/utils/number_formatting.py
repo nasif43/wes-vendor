@@ -19,8 +19,9 @@ Capabilities:
    - Example: 1234567.89 -> 'Twelve Lacs Thirty-Four Thousand Five Hundred Sixty-Seven Taka and Eighty-Nine Poisha Only'
 """
 
+import math
 from decimal import Decimal, ROUND_HALF_UP
-from typing import Any
+from typing import Any, Optional
 
 ONES = [
     "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine",
@@ -43,9 +44,19 @@ def format_quantity(val: Any) -> str:
     if val is None or val == "":
         return "0"
 
+    # Fast guard for floating-point inf / nan
+    if isinstance(val, float) and (math.isinf(val) or math.isnan(val)):
+        return "0"
+
     try:
         clean_val = str(val).replace(",", "").strip()
+        if not clean_val or clean_val.lower() in ("none", "null", "—", "-"):
+            return "0"
+
         d = Decimal(clean_val)
+        if not d.is_finite():
+            return "0"
+
         # Format as fixed-point without scientific notation
         s = format(d, "f")
         if "." in s:
@@ -71,46 +82,63 @@ def format_quantity(val: Any) -> str:
         return str(val)
 
 
-def format_indian_number(val: Any, decimals: int = 2) -> str:
+def format_indian_number(
+    val: Any,
+    decimals: int = 2,
+    fallback: Optional[str] = None,
+) -> str:
     """
     Format numbers using South Asian / Indian grouping:
     - Rightmost 3 digits group together, then groups of 2 digits (e.g. 1,00,000.00).
+    - Safely detects infinite, NaN, or missing values and returns a safe fallback.
     """
+    default_fallback = "0.00" if decimals > 0 else "0"
+    safe_fallback = fallback if fallback is not None else default_fallback
+
     if val is None or val == "":
-        return "0.00" if decimals > 0 else "0"
+        return safe_fallback
+
+    # Fast guard for floating-point inf / nan
+    if isinstance(val, float) and (math.isinf(val) or math.isnan(val)):
+        return safe_fallback
 
     try:
         clean_val = str(val).replace(",", "").strip()
+        if not clean_val or clean_val.lower() in ("none", "null", "—", "-"):
+            return safe_fallback
+
         d = Decimal(clean_val)
+        if not d.is_finite():
+            return safe_fallback
+
+        is_negative = d < 0
+        d = abs(d)
+
+        s = f"{d:.{decimals}f}" if decimals > 0 else f"{d:.0f}"
+        parts = s.split(".")
+        int_part = parts[0]
+        dec_part = parts[1] if len(parts) > 1 else ""
+
+        if len(int_part) <= 3:
+            formatted_int = int_part
+        else:
+            last3 = int_part[-3:]
+            rest = int_part[:-3]
+            groups = []
+            while len(rest) > 2:
+                groups.append(rest[-2:])
+                rest = rest[:-2]
+            if rest:
+                groups.append(rest)
+            groups.reverse()
+            formatted_int = ",".join(groups) + "," + last3
+
+        if is_negative:
+            formatted_int = "-" + formatted_int
+
+        return f"{formatted_int}.{dec_part}" if dec_part else formatted_int
     except Exception:
-        return str(val)
-
-    is_negative = d < 0
-    d = abs(d)
-
-    s = f"{d:.{decimals}f}" if decimals > 0 else f"{d:.0f}"
-    parts = s.split(".")
-    int_part = parts[0]
-    dec_part = parts[1] if len(parts) > 1 else ""
-
-    if len(int_part) <= 3:
-        formatted_int = int_part
-    else:
-        last3 = int_part[-3:]
-        rest = int_part[:-3]
-        groups = []
-        while len(rest) > 2:
-            groups.append(rest[-2:])
-            rest = rest[:-2]
-        if rest:
-            groups.append(rest)
-        groups.reverse()
-        formatted_int = ",".join(groups) + "," + last3
-
-    if is_negative:
-        formatted_int = "-" + formatted_int
-
-    return f"{formatted_int}.{dec_part}" if dec_part else formatted_int
+        return safe_fallback if fallback is not None else str(val)
 
 
 def _under_thousand(n: int) -> str:
@@ -181,30 +209,40 @@ def amount_to_words_bangla(val: Any, currency: str = "Taka") -> str:
     if val is None or val == "":
         return f"Zero {currency} Only"
 
+    # Fast guard for floating-point inf / nan
+    if isinstance(val, float) and (math.isinf(val) or math.isnan(val)):
+        return f"Zero {currency} Only"
+
     try:
         clean_val = str(val).replace(",", "").strip()
-        d = Decimal(clean_val).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        if not clean_val or clean_val.lower() in ("none", "null", "—", "-"):
+            return f"Zero {currency} Only"
+
+        d = Decimal(clean_val)
+        if not d.is_finite():
+            return f"Zero {currency} Only"
+
+        d = d.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+        is_negative = d < 0
+        d = abs(d)
+
+        taka = int(d)
+        poisha = int((d - taka) * 100)
+
+        words = []
+        if taka > 0:
+            words.append(f"{integer_to_bd_words(taka)} {currency}")
+        elif poisha == 0:
+            words.append(f"Zero {currency}")
+
+        if poisha > 0:
+            poisha_words = _under_thousand(poisha)
+            if taka > 0:
+                words.append(f"and {poisha_words} Poisha")
+            else:
+                words.append(f"{poisha_words} Poisha")
+
+        prefix = "Minus " if is_negative else ""
+        return prefix + " ".join(words) + " Only"
     except Exception:
         return str(val)
-
-    is_negative = d < 0
-    d = abs(d)
-
-    taka = int(d)
-    poisha = int((d - taka) * 100)
-
-    words = []
-    if taka > 0:
-        words.append(f"{integer_to_bd_words(taka)} {currency}")
-    elif poisha == 0:
-        words.append(f"Zero {currency}")
-
-    if poisha > 0:
-        poisha_words = _under_thousand(poisha)
-        if taka > 0:
-            words.append(f"and {poisha_words} Poisha")
-        else:
-            words.append(f"{poisha_words} Poisha")
-
-    prefix = "Minus " if is_negative else ""
-    return prefix + " ".join(words) + " Only"

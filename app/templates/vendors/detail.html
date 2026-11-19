@@ -9,7 +9,7 @@
 
     <!-- HEADER -->
     <div class="flex items-center gap-3 mb-5">
-        <a href="/vendors" class="w-9 h-9 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-sm shrink-0">
+        <a href="/vendors" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-sm shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
         </a>
         <div class="flex items-center gap-3 min-w-0">
@@ -30,29 +30,29 @@
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1.5">Company Name *</label>
                     <input type="text" name="company_name" value="{{ vendor.company_name }}" required
-                        class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
+                        class="w-full min-h-[44px] px-4 py-3 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
                 </div>
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1.5">Contact Email *</label>
                     <input type="email" name="contact_email" value="{{ vendor.contact_email }}" required
-                        class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
+                        class="w-full min-h-[44px] px-4 py-3 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
                 </div>
-                <div class="grid grid-cols-2 gap-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                         <label class="block text-sm font-semibold text-slate-700 mb-1.5">Contact Person</label>
                         <input type="text" name="contact_person" value="{{ vendor.contact_person or '' }}"
-                            class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
+                            class="w-full min-h-[44px] px-4 py-3 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
                     </div>
                     <div>
                         <label class="block text-sm font-semibold text-slate-700 mb-1.5">Phone</label>
-                        <input type="text" name="phone" value="{{ vendor.phone or '' }}"
-                            class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
+                        <input type="tel" name="phone" inputmode="tel" value="{{ vendor.phone or '' }}"
+                            class="w-full min-h-[44px] px-4 py-3 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
                     </div>
                 </div>
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1.5">Notes</label>
                     <textarea name="notes" rows="2"
-                        class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white resize-none">{{ vendor.notes or '' }}</textarea>
+                        class="w-full px-4 py-3 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white resize-none">{{ vendor.notes or '' }}</textarea>
                 </div>
                 {% if vendor.creator %}
                 <div class="pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
@@ -63,13 +63,12 @@
             </div>
         </div>
 
-
         <div class="bg-white rounded-2xl border border-slate-200 p-5 mb-4 shadow-sm">
             <h2 class="text-xs font-bold text-slate-400 uppercase tracking-widest mb-4">Status &amp; Groups</h2>
             <div class="space-y-4">
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-1.5">Status</label>
-                    <select name="is_active" class="w-full px-4 py-3 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
+                    <select name="is_active" class="w-full min-h-[44px] px-4 py-3 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 transition bg-slate-50 focus:bg-white">
                         <option value="true" {% if vendor.is_active %}selected{% endif %}>Active</option>
                         <option value="false" {% if not vendor.is_active %}selected{% endif %}>Inactive</option>
                     </select>
@@ -77,7 +76,7 @@
                 {% if categories %}
                 <div>
                     <label class="block text-sm font-semibold text-slate-700 mb-2">Groups</label>
-                    <div class="grid grid-cols-2 gap-2">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {% for cat in categories %}
                         <label class="flex items-center gap-2.5 text-sm text-slate-700 p-3 rounded-xl border border-slate-200 hover:bg-brand-50 hover:border-brand-200 cursor-pointer transition min-h-[48px]">
                             <input type="checkbox" name="category_ids" value="{{ cat.id }}" class="rounded text-brand-600 w-4 h-4 border-slate-300 shrink-0"
@@ -91,7 +90,7 @@
             </div>
         </div>
 
-        <button type="submit" class="w-full bg-brand-600 text-white py-3.5 rounded-xl text-sm font-semibold hover:bg-brand-700 transition shadow-sm mb-4 active:scale-[0.98]">
+        <button type="submit" class="w-full min-h-[48px] bg-brand-600 text-white py-3.5 rounded-xl text-sm font-semibold hover:bg-brand-700 transition shadow-sm mb-4 active:scale-[0.98]">
             Update Supplier
         </button>
     </form>
@@ -122,8 +121,13 @@
             </div>
         </div>
         {% if supplier_ratings|length > 0 %}
-        <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2">Order History</h3>
-        <div class="overflow-x-auto">
+        <div class="flex items-center justify-between mb-2">
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider">Order History</h3>
+            <span class="text-xs text-slate-400 font-medium sm:hidden">{{ supplier_ratings|length }} orders</span>
+        </div>
+
+        <!-- Desktop Order History Table (>= sm) -->
+        <div class="hidden sm:block overflow-x-auto">
             <table class="w-full text-xs">
                 <thead class="text-slate-400 border-b border-slate-100">
                     <tr>
@@ -151,6 +155,37 @@
                 </tbody>
             </table>
         </div>
+
+        <!-- Mobile Order History Card Stack (< sm) -->
+        <div class="sm:hidden space-y-2.5">
+            {% for r in supplier_ratings %}
+            <div class="bg-slate-50 rounded-xl p-3 border border-slate-200 text-xs">
+                <div class="flex items-center justify-between mb-2">
+                    <span class="font-semibold text-slate-700">{{ r.rated_at.strftime('%b %d, %Y') }}</span>
+                    <div class="flex items-center gap-1.5">
+                        <span class="font-mono font-bold px-2 py-0.5 rounded-full text-[11px] {% if r.defect_rate_pct|float <= 5 %}bg-emerald-50 text-emerald-700 border border-emerald-200{% elif r.defect_rate_pct|float <= 15 %}bg-amber-50 text-amber-700 border border-amber-200{% else %}bg-red-50 text-red-700 border border-red-200{% endif %}">
+                            {{ r.defect_rate_pct }}% defect
+                        </span>
+                        <span class="text-slate-500 font-mono">{{ r.delivery_days or '—' }}d</span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/60 text-center font-mono">
+                    <div>
+                        <p class="text-[10px] text-slate-400 uppercase font-sans">Ordered</p>
+                        <p class="font-semibold text-slate-700 mt-0.5">{{ r.ordered_qty | qty_format }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-slate-400 uppercase font-sans">Received</p>
+                        <p class="font-semibold text-emerald-700 mt-0.5">{{ r.received_qty | qty_format }}</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-slate-400 uppercase font-sans">Rejected</p>
+                        <p class="font-semibold text-red-600 mt-0.5">{{ r.rejected_qty | qty_format }}</p>
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
         {% endif %}
     </div>
     {% endif %}
@@ -160,14 +195,14 @@
         <h2 class="text-xs font-bold text-red-500 uppercase tracking-widest mb-2">Danger Zone</h2>
         <p class="text-xs text-slate-400 mb-3">Permanently delete this supplier and all associated data.</p>
         <form method="post" action="/vendors/{{ vendor.id }}/delete" onsubmit="return confirm('Delete this supplier and all their quotations? This cannot be undone.')">
-            <button type="submit" data-no-spinner class="w-full bg-red-600 text-white py-3 rounded-xl text-sm font-semibold hover:bg-red-700 transition active:scale-[0.98]">
+            <button type="submit" data-no-spinner class="w-full min-h-[44px] bg-red-600 text-white py-3 rounded-xl text-sm font-semibold hover:bg-red-700 transition active:scale-[0.98]">
                 Delete Supplier
             </button>
         </form>
     </div>
 
     <!-- AUDIT NOTES LINK -->
-    <a href="/vendors/{{ vendor.id }}/audit" class="flex items-center justify-between bg-white border border-slate-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition shadow-sm group active:scale-[0.98] mt-4">
+    <a href="/vendors/{{ vendor.id }}/audit" class="flex items-center justify-between bg-white border border-slate-200 rounded-2xl p-4 hover:border-brand-300 hover:shadow-sm transition shadow-sm group active:scale-[0.98] mt-4 min-h-[56px]">
         <div class="flex items-center gap-3">
             <div class="w-9 h-9 rounded-xl bg-slate-50 flex items-center justify-center">
                 <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"/></svg>

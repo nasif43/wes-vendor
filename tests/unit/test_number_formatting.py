@@ -37,6 +37,11 @@ class TestFormatQuantity:
         assert format_quantity("0.00") == "0"
         assert format_quantity(None) == "0"
         assert format_quantity("") == "0"
+        assert format_quantity(float("inf")) == "0"
+        assert format_quantity(float("-inf")) == "0"
+        assert format_quantity(float("nan")) == "0"
+        assert format_quantity(Decimal("Infinity")) == "0"
+        assert format_quantity(Decimal("NaN")) == "0"
 
 
 class TestFormatIndianNumber:
@@ -62,6 +67,39 @@ class TestFormatIndianNumber:
     def test_edge_cases(self):
         assert format_indian_number(None) == "0.00"
         assert format_indian_number("") == "0.00"
+
+    def test_infinite_and_nan_values(self):
+        import math
+        # Standard default fallback for inf and -inf
+        assert format_indian_number(float("inf")) == "0.00"
+        assert format_indian_number(float("-inf")) == "0.00"
+        assert format_indian_number(math.inf) == "0.00"
+        assert format_indian_number(-math.inf) == "0.00"
+        assert format_indian_number("inf") == "0.00"
+        assert format_indian_number("-inf") == "0.00"
+        assert format_indian_number("Infinity") == "0.00"
+        assert format_indian_number("-Infinity") == "0.00"
+        assert format_indian_number(Decimal("Infinity")) == "0.00"
+        assert format_indian_number(Decimal("-Infinity")) == "0.00"
+
+        # NaN handling without crashes
+        assert format_indian_number(float("nan")) == "0.00"
+        assert format_indian_number(Decimal("NaN")) == "0.00"
+        assert format_indian_number("nan") == "0.00"
+        assert format_indian_number("NaN") == "0.00"
+
+        # Explicit fallback support (such as "—" or "0.00")
+        assert format_indian_number(float("inf"), fallback="—") == "—"
+        assert format_indian_number(float("-inf"), fallback="—") == "—"
+        assert format_indian_number(float("nan"), fallback="—") == "—"
+        assert format_indian_number(None, fallback="—") == "—"
+        assert format_indian_number("", fallback="—") == "—"
+
+        # Custom decimals with inf
+        assert format_indian_number(float("inf"), decimals=0) == "0"
+        assert format_indian_number(float("-inf"), decimals=0) == "0"
+        assert format_indian_number(float("nan"), decimals=0) == "0"
+        assert format_indian_number(Decimal("Infinity"), decimals=0) == "0"
 
 
 class TestAmountToWordsBangla:
@@ -104,6 +142,11 @@ class TestAmountToWordsBangla:
     def test_edge_cases(self):
         assert amount_to_words_bangla(None) == "Zero Taka Only"
         assert amount_to_words_bangla("") == "Zero Taka Only"
+        assert amount_to_words_bangla(float("inf")) == "Zero Taka Only"
+        assert amount_to_words_bangla(float("-inf")) == "Zero Taka Only"
+        assert amount_to_words_bangla(float("nan")) == "Zero Taka Only"
+        assert amount_to_words_bangla(Decimal("Infinity")) == "Zero Taka Only"
+        assert amount_to_words_bangla(Decimal("NaN")) == "Zero Taka Only"
 
 
 class TestPDFFormatting:
