@@ -8,6 +8,7 @@ Derived from ORIGINAL_REQUEST.md, PROJECT.md, and TEST_INFRA.md contracts:
 import io
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
@@ -421,12 +422,13 @@ async def test_tier4_factory_qc_receiving_workflow(async_db, monkeypatch):
                 "item_index[]": ["0"],
             }
 
-            post_res = await client.post(
-                f"/requisitions/{req.id}/receive",
-                data=form_data,
-                files=files,
-                follow_redirects=False,
-            )
+            with patch("app.email.resend.send_batch", new_callable=AsyncMock, return_value=True):
+                post_res = await client.post(
+                    f"/requisitions/{req.id}/receive",
+                    data=form_data,
+                    files=files,
+                    follow_redirects=False,
+                )
             assert post_res.status_code == 303, f"Expected 303 redirect, got {post_res.status_code}"
 
             # 3. Verify DB state transition and received items

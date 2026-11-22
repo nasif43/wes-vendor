@@ -70,19 +70,19 @@ An internal-use-only portal where requesters create purchase requisitions, selec
 
 | Module | Status | What It Does |
 |---|---|---|
-| **Auth** | Done | Login, signup, logout, session management |
+| **Auth & RBAC** | Done | Session auth, multi-role RBAC: Admin, Management, Operations Manager, QC Receiver, Procurement Executive, and Procurement Manager |
+| **Procurement Hierarchy** | Done | Executive vs Manager hierarchy with asymmetrical CC email routing and strict blind pricing ([docs](docs/PROCUREMENT_HIERARCHY_AND_FIXES.md)) |
 | **Vendors** | Done | Full CRUD, category assignment, active/inactive toggle |
 | **Categories** | Done | Create/delete vendor groups |
-| **Requisitions** | Done | Create (title, item, qty, unit, notes), select vendors, send |
-| **Vendor Quotation Form** | Done | Public form via unique token — image upload OR structured form |
-| **Quotations Inbox** | Done | Purchase person view — incoming quotes with status badges |
+| **Requisitions** | Done | Create, select vendors, send RFQs, active `in_progress` default filtering & live response pills |
+| **Vendor Quotation Form** | Done | Public form via unique token — image upload OR structured form with responsive input lifecycle validation |
+| **Quotations Inbox** | Done | Public & internal status tracking view — incoming quotes with status badges & direct follow-ups |
 | **Quotation Detail** | Done | View vendor info, image/form data, sanity check (accept/flag) |
-| **Comparison View** | Done | Side-by-side quote comparison for a requisition |
-| **Decision** | Done | Select winner, management approval workflow |
-| **Email** | Done | Mailgun integration — vendor invitations + decision notifications |
-| **Storage** | Done | Supabase Storage helper for file uploads |
-| **Mobile UI** | Done | Bottom nav bar, responsive cards, camera capture for image uploads |
-| **Tailwind + HTMX** | Done | Mobile-first design, dynamic vendor filtering, no JS build step |
+| **Comparison View** | Done | Side-by-side quote comparison matrix for management review |
+| **Decision & Work Orders** | Done | Select winner, management approval workflow, PO/work order issuance |
+| **Delivery & QC Receiving** | Done | 2-step receiving, accepted Challan PDF generation with letterhead, delivery photos |
+| **Email** | Done | Resend API integration with dynamic CC resolution & blind notification sanitization |
+| **Mobile UI** | Done | Responsive dual layouts (17 screens), bottom nav bar, mobile drawer, camera capture |
 
 ### Project Structure
 

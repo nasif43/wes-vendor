@@ -365,7 +365,6 @@ async def receive_requisition_submit(
                         "attachments": [{"filename": f"Accepted_Challan_{final_challan_number}.pdf", "content": list(pdf_bytes)}],
                     }, cc[1:] if len(cc) > 1 else [])
                     await send_batch([payload])
-                    await send_batch([payload])
                 except Exception:
                     logger.exception("Failed to email accepted challan PDF")
     except Exception:

@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     mail_from: str = "portal@wenerbd.cloud"
     # MD Email (Production/Demo): mahmudtarek1971@gmail.com
-    default_cc: str = "muhtasimhossain43@gmail.com"
+    default_cc: str = ""
     secret_key: str = "dev-secret-change-in-production"
     debug: bool = True
     enable_seed_endpoint: bool = False
