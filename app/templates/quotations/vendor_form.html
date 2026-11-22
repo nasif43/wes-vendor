@@ -125,6 +125,7 @@
                                     <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">৳</span>
                                     <input type="number" name="item_price[]" required min="0" step="any" placeholder="0.00"
                                         data-qty="{{ item_qty }}"
+                                        data-subtotal-target="subtotal-item-{{ loop.index0 }}"
                                         oninput="updateVendorTotal()"
                                         class="w-full pl-6 pr-2 py-2 text-right font-mono font-bold text-sm bg-slate-50 border border-slate-300 rounded focus:bg-white focus:outline-none focus:ring-1 focus:ring-brand-500 focus:border-brand-500 transition item-price-input min-h-[44px]">
                                 </div>
@@ -271,8 +272,8 @@
                 <span data-i18n-bn="দরপত্রের ছবি বা ডকুমেন্ট আপলোড করুন" data-i18n-en="Upload Quote Document / Image">দরপত্রের ছবি বা ডকুমেন্ট আপলোড করুন</span>
                 <span class="text-amber-300 font-bold">* (<span data-i18n-bn="বাধ্যতামূলক" data-i18n-en="mandatory">বাধ্যতামূলক</span>)</span>
             </label>
-            <label class="block w-full border-2 border-dashed border-white/40 rounded-2xl p-6 text-center cursor-pointer hover:border-white/70 transition bg-white/5 min-h-[100px]" id="upload-area">
-                <input type="file" name="quote_image" accept="image/*,.pdf" capture="environment" required class="hidden" onchange="previewImage(this)">
+            <label class="block w-full border-2 border-dashed border-white/40 rounded-2xl p-6 text-center cursor-pointer hover:border-white/70 focus-within:border-white focus-within:ring-2 focus-within:ring-white/50 transition bg-white/5 min-h-[100px]" id="upload-area">
+                <input type="file" name="quote_image" id="quote_image" accept="image/*,.pdf" capture="environment" {% if not (link.quotation and link.quotation.image_url) %}required{% endif %} class="sr-only" onchange="previewImage(this)">
                 <div id="upload-prompt">
                     <svg class="w-10 h-10 mx-auto text-blue-200 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
                     <p class="text-blue-100 font-semibold" data-i18n-bn="ছবি তুলতে ট্যাপ করুন" data-i18n-en="Tap to take photo">ছবি তুলতে ট্যাপ করুন</p>
@@ -281,6 +282,10 @@
                 <img id="image-preview" class="hidden max-h-48 mx-auto rounded-xl">
                 <p id="file-chosen-name" class="text-xs text-emerald-300 font-semibold mt-2 hidden"></p>
             </label>
+            <div id="file-error-msg" class="hidden text-xs text-amber-300 font-semibold mt-2 flex items-center gap-1.5">
+                <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>
+                <span data-i18n-bn="অনুগ্রহ করে দরপত্রের ছবি বা ডকুমেন্ট ফাইল সংযুক্ত করুন।" data-i18n-en="Please attach a quotation document or image.">অনুগ্রহ করে দরপত্রের ছবি বা ডকুমেন্ট ফাইল সংযুক্ত করুন।</span>
+            </div>
         </div>
 
         <!-- NOTES -->
@@ -309,7 +314,8 @@ let currentLang = 'bn';
 
 function updateVendorTotal() {
     let total = 0;
-    document.querySelectorAll('.item-price-input').forEach(input => {
+    const activeInputs = document.querySelectorAll('.item-price-input:not([disabled])');
+    activeInputs.forEach(input => {
         const val = parseFloat(input.value) || 0;
         const qty = parseFloat(input.dataset.qty) || 0;
         const subtotal = val * qty;
@@ -324,15 +330,142 @@ function updateVendorTotal() {
             }
         }
     });
+
     const totalEl = document.getElementById('vendor-total');
     if (totalEl) totalEl.innerText = total.toFixed(2);
+
+    const totalDesktopEl = document.getElementById('vendor-total-desktop');
+    if (totalDesktopEl) totalDesktopEl.innerText = total.toFixed(2);
+
     const priceHidden = document.getElementById('price');
-    if (priceHidden) priceHidden.value = total.toFixed(2);
+    if (priceHidden && priceHidden.type === 'hidden') priceHidden.value = total.toFixed(2);
+}
+
+function syncResponsiveInputs() {
+    const desktopContainer = document.getElementById('desktop-items-table');
+    const mobileContainer = document.getElementById('mobile-items-cards');
+
+    if (!desktopContainer || !mobileContainer) return;
+
+    const isDesktop = window.matchMedia('(min-width: 768px)').matches;
+    const desktopControls = desktopContainer.querySelectorAll('input, select, textarea');
+    const mobileControls = mobileContainer.querySelectorAll('input, select, textarea');
+
+    if (isDesktop) {
+        desktopControls.forEach(el => {
+            el.disabled = false;
+            if (el.classList.contains('item-price-input')) {
+                el.required = true;
+            }
+        });
+        mobileControls.forEach(el => {
+            el.disabled = true;
+            if (el.classList.contains('item-price-input')) {
+                el.required = false;
+            }
+        });
+    } else {
+        desktopControls.forEach(el => {
+            el.disabled = true;
+            if (el.classList.contains('item-price-input')) {
+                el.required = false;
+            }
+        });
+        mobileControls.forEach(el => {
+            el.disabled = false;
+            if (el.classList.contains('item-price-input')) {
+                el.required = true;
+            }
+        });
+    }
+}
+
+function setupResponsiveInputSync() {
+    const desktopContainer = document.getElementById('desktop-items-table');
+    const mobileContainer = document.getElementById('mobile-items-cards');
+
+    if (!desktopContainer || !mobileContainer) return;
+
+    const desktopPrices = desktopContainer.querySelectorAll('.item-price-input');
+    const mobilePrices = mobileContainer.querySelectorAll('.item-price-input');
+
+    desktopPrices.forEach((dInput, idx) => {
+        const mInput = mobilePrices[idx];
+        if (!mInput) return;
+
+        // Initialize sync if values pre-exist
+        if (dInput.value && !mInput.value) {
+            mInput.value = dInput.value;
+        } else if (mInput.value && !dInput.value) {
+            dInput.value = mInput.value;
+        }
+
+        dInput.addEventListener('input', () => {
+            if (mInput.value !== dInput.value) {
+                mInput.value = dInput.value;
+            }
+        });
+
+        mInput.addEventListener('input', () => {
+            if (dInput.value !== mInput.value) {
+                dInput.value = mInput.value;
+            }
+        });
+    });
+}
+
+function setupFileUpload() {
+    const uploadArea = document.getElementById('upload-area');
+    const fileInput = document.getElementById('quote_image');
+    const fileErrorMsg = document.getElementById('file-error-msg');
+
+    if (uploadArea && fileInput) {
+        ['dragenter', 'dragover'].forEach(name => {
+            uploadArea.addEventListener(name, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadArea.classList.add('border-white', 'bg-white/10');
+            }, false);
+        });
+
+        ['dragleave', 'drop'].forEach(name => {
+            uploadArea.addEventListener(name, (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                uploadArea.classList.remove('border-white', 'bg-white/10');
+            }, false);
+        });
+
+        uploadArea.addEventListener('drop', (e) => {
+            const dt = e.dataTransfer;
+            if (dt && dt.files && dt.files.length > 0) {
+                fileInput.files = dt.files;
+                previewImage(fileInput);
+                if (fileErrorMsg) fileErrorMsg.classList.add('hidden');
+                uploadArea.classList.remove('border-amber-400', 'ring-2', 'ring-amber-400/50');
+                uploadArea.classList.add('border-white/40');
+            }
+        }, false);
+
+        fileInput.addEventListener('invalid', () => {
+            uploadArea.classList.add('border-amber-400', 'ring-2', 'ring-amber-400/50');
+            uploadArea.classList.remove('border-white/40');
+            if (fileErrorMsg) fileErrorMsg.classList.remove('hidden');
+        });
+
+        fileInput.addEventListener('change', () => {
+            uploadArea.classList.remove('border-amber-400', 'ring-2', 'ring-amber-400/50');
+            uploadArea.classList.add('border-white/40');
+            if (fileErrorMsg) fileErrorMsg.classList.add('hidden');
+        });
+    }
 }
 
 function setLanguage(lang) {
     currentLang = lang;
-    localStorage.setItem('wes_vendor_lang', lang);
+    try {
+        localStorage.setItem('wes_vendor_lang', lang);
+    } catch (e) {}
 
     const btnBn = document.getElementById('btn-lang-bn');
     const btnEn = document.getElementById('btn-lang-en');
@@ -386,10 +519,45 @@ function previewImage(input) {
     }
 }
 
-// Initialize on page load (default to Bangla)
+// Media Query Listener for viewport changes
+const mql = window.matchMedia('(min-width: 768px)');
+const handleViewportChange = () => {
+    syncResponsiveInputs();
+    updateVendorTotal();
+};
+
+if (mql.addEventListener) {
+    mql.addEventListener('change', handleViewportChange);
+} else if (mql.addListener) {
+    mql.addListener(handleViewportChange);
+}
+window.addEventListener('resize', handleViewportChange);
+
+// Initialize on page load
 document.addEventListener('DOMContentLoaded', () => {
-    const saved = localStorage.getItem('wes_vendor_lang') || 'bn';
+    setupResponsiveInputSync();
+    syncResponsiveInputs();
+    setupFileUpload();
+
+    let saved = 'bn';
+    try {
+        saved = localStorage.getItem('wes_vendor_lang') || 'bn';
+    } catch (e) {}
     setLanguage(saved);
+
+    const quoteForm = document.getElementById('quoteForm');
+    if (quoteForm) {
+        quoteForm.addEventListener('submit', () => {
+            syncResponsiveInputs();
+        });
+    }
+
+    const submitBtn = document.getElementById('btn-submit-quote');
+    if (submitBtn) {
+        submitBtn.addEventListener('click', () => {
+            syncResponsiveInputs();
+        });
+    }
 });
 </script>
 {% endblock %}
