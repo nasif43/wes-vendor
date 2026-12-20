@@ -223,7 +223,7 @@
                                         {% if is_locked %}
                                             {% if decision and decision.winning_vendor_id == link.vendor_id %}
                                             <span class="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 border border-emerald-300">
-                                                Winner ✓
+                                                Winner
                                             </span>
                                             {% endif %}
                                         {% else %}
@@ -244,7 +244,7 @@
                                         <div class="flex items-center gap-1">
                                             <button type="button" onclick="toggleAllForVendor('{{ link.id }}', true)"
                                                     class="px-2 py-1 rounded-md bg-brand-50 hover:bg-brand-100 text-brand-700 text-[10px] font-bold border border-brand-200 transition">
-                                                ✓ All
+                                                All
                                             </button>
                                             <button type="button" onclick="toggleAllForVendor('{{ link.id }}', false)"
                                                     class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-600 text-[10px] font-semibold border border-slate-200 transition">
@@ -521,7 +521,7 @@
             <div id="edit-mode-bottom-bar" class="hidden px-6 py-4 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
                     <button type="button" onclick="selectAllShortlistItems()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 text-xs font-semibold border border-slate-300 shadow-2xs transition">
-                        ✓ Select All Items Across All Suppliers
+                        Select All Items Across All Suppliers
                     </button>
                     <button type="button" onclick="clearAllShortlistItems()" class="px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-500 text-xs font-semibold border border-slate-300 shadow-2xs transition">
                         Clear All
@@ -530,7 +530,7 @@
 
                 <div class="flex items-center gap-3">
                     <button type="submit" class="bg-brand-600 hover:bg-brand-700 text-white px-6 py-2.5 rounded-xl text-xs font-bold transition shadow-sm active:scale-95 flex items-center gap-1.5">
-                        💾 Save Shortlist &amp; Allocation
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span>Save Shortlist &amp; Allocation</span>
                     </button>
                 </div>
             </div>
@@ -580,7 +580,7 @@
                 <div class="flex flex-col items-end gap-1 shrink-0">
                     {% if is_best %}
                     <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-blue-100 text-blue-900 border border-blue-300 shrink-0 shadow-2xs">
-                        <span>🏆</span> Lowest Offer
+                        <svg class="w-3.5 h-3.5 text-emerald-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg> Lowest Offer
                     </span>
                     {% else %}
                     <span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-300 shrink-0">
@@ -622,12 +622,12 @@
                 <!-- Delivery & Terms Chips -->
                 <div class="flex items-center gap-2 flex-wrap mt-2.5 pt-2.5 border-t border-slate-200/80 text-xs">
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700 shadow-2xs" title="Delivery Timeline">
-                        <span>🚚</span>
+                        <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
                         <span>Delivery: {{ link.quotation.form_data.delivery_days if (link.quotation and link.quotation.form_data and link.quotation.form_data.delivery_days) else (entry.delivery_days if (entry.delivery_days is defined and entry.delivery_days and entry.delivery_days != 999999) else '—') }} days</span>
                     </span>
                     {% if link.quotation and link.quotation.form_data and link.quotation.form_data.payment_terms %}
                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white border border-slate-200 font-medium text-slate-700 shadow-2xs truncate max-w-[200px]" title="Payment Terms: {{ link.quotation.form_data.payment_terms }}">
-                        <span>💳</span>
+                        <svg class="w-3.5 h-3.5 text-slate-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
                         <span>Terms: {{ link.quotation.form_data.payment_terms }}</span>
                     </span>
                     {% endif %}
@@ -857,7 +857,7 @@
                     <button type="button"
                             onclick="handleMobileToggleAllForVendor('{{ link.id }}', true)"
                             class="flex-1 min-h-[44px] rounded-lg bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold border border-brand-200 transition flex items-center justify-center touch-manipulation">
-                        ✓ All
+                        All
                     </button>
                     <button type="button"
                             onclick="handleMobileToggleAllForVendor('{{ link.id }}', false)"
@@ -882,14 +882,14 @@
         <div class="max-w-lg mx-auto flex flex-col gap-2">
             <div class="flex items-center gap-2">
                 <button type="button" onclick="selectAllShortlistItems()" class="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold border border-slate-300 text-center touch-manipulation">
-                    ✓ Select All Items
+                    Select All Items
                 </button>
                 <button type="button" onclick="clearAllShortlistItems()" class="flex-1 min-h-[44px] py-2 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-semibold border border-slate-300 text-center touch-manipulation">
                     Clear All
                 </button>
             </div>
             <button type="submit" class="w-full min-h-[50px] rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm shadow-md active:scale-[0.98] flex items-center justify-center gap-2 touch-manipulation">
-                <span>💾</span> Save Shortlist &amp; Allocation
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg><span>Save Shortlist &amp; Allocation</span>
             </button>
         </div>
     </div>

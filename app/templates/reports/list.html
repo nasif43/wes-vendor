@@ -1,221 +1,501 @@
 {% extends "base.html" %}
-{% block title %}Reports &amp; Delivery Register — WES Supplier Portal{% endblock %}
+{% block title %}Reports &amp; Analytics — WES Supplier Portal{% endblock %}
 {% block nav_side_del %}text-white bg-slate-800{% endblock %}
 {% block nav_desktop_rep_cls %}text-brand-600 font-semibold bg-brand-50{% endblock %}
 {% block nav_reports %}tab-active{% endblock %}
 {% block nav_reports_icon %}text-brand-600{% endblock %}
 {% block nav_reports_label %}text-brand-600 font-semibold{% endblock %}
+{% from "components/status_badge.html" import render_status_badge %}
 {% block content %}
+{% set qs_params = request.url.query %}
 <div class="slide-up space-y-5">
 
-    <!-- SCREEN HEADER (Hidden on A4 Print) -->
+    <!-- PAGE HEADER (Screen Only) -->
     <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Delivery &amp; Invoice Reports</h1>
-            <p class="text-xs text-slate-500 mt-0.5">A4 print-ready register of QC-completed deliveries, lead times, and payment status.</p>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Reports &amp; Analytics</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Filter by calendar date or range, customize columns and views, and print A4 reports or export CSV.</p>
         </div>
-        <button type="button" onclick="window.print()"
-                class="min-h-[44px] inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-4 py-2.5 rounded-xl text-xs font-bold transition active:scale-[0.98]">
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-            Print A4 Report
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="/reports/export.csv{% if qs_params %}?{{ qs_params }}{% endif %}"
+               class="min-h-[44px] inline-flex items-center justify-center gap-2 bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 px-4 py-2 rounded-xl text-xs font-semibold transition active:scale-[0.98]">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>Export CSV</span>
+            </a>
+            <button type="button" onclick="window.print()"
+                    class="min-h-[44px] inline-flex items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white px-4 py-2 rounded-xl text-xs font-semibold transition active:scale-[0.98]">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <span>Print A4 Report</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- DYNAMIC REPORT BUILDER & CALENDAR FILTER BAR (Screen Only) -->
+    <form method="get" action="/reports" id="report-filter-form" class="no-print bg-white rounded-xl border border-slate-200 p-4 sm:p-5 space-y-4">
+        <input type="hidden" name="view" id="input-report-view" value="{{ filters.view }}">
+        <input type="hidden" name="date_mode" id="input-date-mode" value="{{ filters.date_mode }}">
+
+        <!-- Row 1: Calendar Picker Mode + Date / Range Inputs + Quick Presets -->
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-4 border-b border-slate-100">
+            <div class="flex flex-wrap items-end gap-3">
+                <!-- Calendar Mode Switcher -->
+                <div>
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Calendar Mode</span>
+                    <div class="inline-flex rounded-lg border border-slate-200 bg-slate-50 p-0.5">
+                        <button type="button" onclick="setDateMode('range')" id="btn-mode-range"
+                                class="min-h-[38px] px-3 py-1.5 rounded-md text-xs font-semibold transition {% if filters.date_mode == 'range' %}bg-white text-slate-900 shadow-2xs{% else %}text-slate-600 hover:text-slate-900{% endif %}">
+                            Date Range
+                        </button>
+                        <button type="button" onclick="setDateMode('single')" id="btn-mode-single"
+                                class="min-h-[38px] px-3 py-1.5 rounded-md text-xs font-semibold transition {% if filters.date_mode == 'single' %}bg-white text-slate-900 shadow-2xs{% else %}text-slate-600 hover:text-slate-900{% endif %}">
+                            Single Date
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Date Field Basis -->
+                <div>
+                    <label for="select-date-field" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Date Basis</label>
+                    <select id="select-date-field" name="date_field" class="min-h-[42px] px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 bg-slate-50 focus:bg-white">
+                        <option value="created" {% if filters.date_field == 'created' %}selected{% endif %}>Requisition Created</option>
+                        <option value="qc_done" {% if filters.date_field == 'qc_done' %}selected{% endif %}>QC Completed</option>
+                    </select>
+                </div>
+
+                <!-- Range Inputs -->
+                <div id="date-range-group" class="flex flex-wrap items-end gap-2.5 {% if filters.date_mode == 'single' %}hidden{% endif %}">
+                    <div>
+                        <label for="input-date-from" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">From</label>
+                        <input type="date" id="input-date-from" name="date_from" value="{{ filters.date_from }}" max="{{ today_iso }}"
+                               class="min-h-[42px] px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono text-slate-900 bg-slate-50 focus:bg-white">
+                    </div>
+                    <div>
+                        <label for="input-date-to" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">To</label>
+                        <input type="date" id="input-date-to" name="date_to" value="{{ filters.date_to }}" max="{{ today_iso }}"
+                               class="min-h-[42px] px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono text-slate-900 bg-slate-50 focus:bg-white">
+                    </div>
+                </div>
+
+                <!-- Single Date Input -->
+                <div id="date-single-group" class="{% if filters.date_mode != 'single' %}hidden{% endif %}">
+                    <label for="input-date-on" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1.5">Calendar Date</label>
+                    <input type="date" id="input-date-on" name="date_on" value="{{ filters.date_on }}" max="{{ today_iso }}"
+                           class="min-h-[42px] px-3 py-2 border border-slate-200 rounded-lg text-xs font-mono text-slate-900 bg-slate-50 focus:bg-white">
+                </div>
+            </div>
+
+            <!-- Quick Calendar Presets -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-[11px] font-semibold text-slate-400 mr-1">Quick:</span>
+                {% if presets %}
+                <button type="button" onclick="applyDatePreset('{{ presets.today[0] }}', '{{ presets.today[1] }}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">Today</button>
+                <button type="button" onclick="applyDatePreset('{{ presets.last_7[0] }}', '{{ presets.last_7[1] }}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">7D</button>
+                <button type="button" onclick="applyDatePreset('{{ presets.last_30[0] }}', '{{ presets.last_30[1] }}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">30D</button>
+                <button type="button" onclick="applyDatePreset('{{ presets.this_month[0] }}', '{{ presets.this_month[1] }}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">Month</button>
+                <button type="button" onclick="applyDatePreset('{{ presets.this_quarter[0] }}', '{{ presets.this_quarter[1] }}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">Quarter</button>
+                <button type="button" onclick="applyDatePreset('{{ presets.this_year[0] }}', '{{ presets.this_year[1] }}')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-brand-50 hover:text-brand-700 text-slate-700 transition">YTD</button>
+                {% endif %}
+                <button type="button" onclick="applyDatePreset('', '')" class="px-2.5 py-1.5 rounded-lg text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-600 transition">All</button>
+            </div>
+        </div>
+
+        <!-- Row 2: Dimensional Filters -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+            <div class="sm:col-span-2">
+                <label for="report-search" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Search</label>
+                <div class="relative">
+                    <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input type="text" id="report-search" name="search" value="{{ filters.search }}" placeholder="Title, REQ-, Challan #, supplier..."
+                           class="w-full min-h-[42px] pl-9 pr-3 py-2 border border-slate-200 rounded-lg text-xs text-slate-900 bg-slate-50 focus:bg-white">
+                </div>
+            </div>
+
+            <div>
+                <label for="filter-status" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Status</label>
+                <select id="filter-status" name="status" class="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-lg text-xs text-slate-800 bg-slate-50 focus:bg-white">
+                    <option value="all" {% if filters.status == 'all' %}selected{% endif %}>All Statuses</option>
+                    <option value="active" {% if filters.status == 'active' %}selected{% endif %}>Active Pipeline</option>
+                    {% for s_key, s_label in status_options %}
+                    <option value="{{ s_key }}" {% if filters.status == s_key %}selected{% endif %}>{{ s_label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="payment-filter" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Payment</label>
+                <select id="payment-filter" name="payment" class="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-lg text-xs text-slate-800 bg-slate-50 focus:bg-white">
+                    <option value="all" {% if filters.payment == 'all' %}selected{% endif %}>All Payments</option>
+                    <option value="paid" {% if filters.payment == 'paid' %}selected{% endif %}>Paid</option>
+                    <option value="pending" {% if filters.payment == 'pending' %}selected{% endif %}>Pending</option>
+                </select>
+            </div>
+
+            <div>
+                <label for="filter-vendor" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Supplier</label>
+                <select id="filter-vendor" name="vendor_id" class="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-lg text-xs text-slate-800 bg-slate-50 focus:bg-white">
+                    <option value="">All Suppliers</option>
+                    {% for v in all_vendors %}
+                    <option value="{{ v.id }}" {% if filters.vendor_id == v.id %}selected{% endif %}>{{ v.company_name }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div>
+                <label for="filter-sort" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-1">Sort By</label>
+                <select id="filter-sort" name="sort" class="w-full min-h-[42px] px-3 py-2 border border-slate-200 rounded-lg text-xs text-slate-800 bg-slate-50 focus:bg-white">
+                    <option value="date_desc" {% if filters.sort == 'date_desc' %}selected{% endif %}>Newest First</option>
+                    <option value="date_asc" {% if filters.sort == 'date_asc' %}selected{% endif %}>Oldest First</option>
+                    {% if can_see_prices %}
+                    <option value="value_desc" {% if filters.sort == 'value_desc' %}selected{% endif %}>Highest Value</option>
+                    <option value="value_asc" {% if filters.sort == 'value_asc' %}selected{% endif %}>Lowest Value</option>
+                    {% endif %}
+                    <option value="lead_asc" {% if filters.sort == 'lead_asc' %}selected{% endif %}>Fastest Delivery</option>
+                    <option value="lead_desc" {% if filters.sort == 'lead_desc' %}selected{% endif %}>Longest Lead Time</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- Row 3: Optional Category / Officer Filters + Column Customizer + Apply -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-3 border-t border-slate-100">
+            <div class="flex flex-wrap items-center gap-2.5">
+                <select name="category_id" aria-label="Supplier Group" class="min-h-[38px] px-3 py-1.5 border border-slate-200 rounded-lg text-xs text-slate-700 bg-slate-50">
+                    <option value="">All Categories</option>
+                    {% for c in all_categories %}
+                    <option value="{{ c.id }}" {% if filters.category_id == c.id %}selected{% endif %}>{{ c.name }}</option>
+                    {% endfor %}
+                </select>
+                <select name="creator_id" aria-label="Procurement Officer" class="min-h-[38px] px-3 py-1.5 border border-slate-200 rounded-lg text-xs text-slate-700 bg-slate-50">
+                    <option value="">All Officers</option>
+                    {% for u in all_creators %}
+                    <option value="{{ u.id }}" {% if filters.creator_id == u.id %}selected{% endif %}>{{ u.full_name }}</option>
+                    {% endfor %}
+                </select>
+
+                <!-- Column Visibility Customizer (for Executive Register & A4 Print) -->
+                {% if filters.view == 'register' %}
+                <details class="relative">
+                    <summary class="list-none cursor-pointer min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 bg-white hover:bg-slate-50 transition select-none">
+                        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7"/></svg>
+                        <span>Columns</span>
+                    </summary>
+                    <div class="absolute left-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg p-3 z-30 space-y-2 text-xs">
+                        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 pb-1 border-b border-slate-100">Visible Columns (Screen &amp; A4)</div>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleReportCol('col-supplier', this.checked)" class="rounded border-slate-300 text-brand-600"> Supplier</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleReportCol('col-challan', this.checked)" class="rounded border-slate-300 text-brand-600"> Challan / Invoice</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleReportCol('col-status', this.checked)" class="rounded border-slate-300 text-brand-600"> Status</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleReportCol('col-lead', this.checked)" class="rounded border-slate-300 text-brand-600"> Lead Time</label>
+                        {% if can_see_prices %}
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleReportCol('col-value', this.checked)" class="rounded border-slate-300 text-brand-600"> Awarded Value (BDT)</label>
+                        {% endif %}
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleReportCol('col-officer', this.checked)" class="rounded border-slate-300 text-brand-600"> Prepared By</label>
+                        <label class="flex items-center gap-2 cursor-pointer"><input type="checkbox" checked onchange="toggleReportCol('col-payment', this.checked)" class="rounded border-slate-300 text-brand-600"> Payment Status</label>
+                    </div>
+                </details>
+                {% endif %}
+            </div>
+
+            <div class="flex items-center gap-2">
+                <a href="/reports" class="min-h-[40px] inline-flex items-center justify-center px-3.5 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 transition">Reset</a>
+                <button type="submit" class="min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition active:scale-[0.98]">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/></svg>
+                    <span>Generate Report</span>
+                </button>
+            </div>
+        </div>
+    </form>
+
+    <!-- REPORT VIEW SWITCHER TABS (Screen Only) -->
+    <div class="no-print flex items-center gap-1.5 overflow-x-auto pb-1">
+        {% set views = [
+            ('register', 'A4 Executive Register'),
+            ('suppliers', 'Supplier Spend & Performance'),
+            ('pipeline', 'Status Pipeline'),
+            ('lead_time', 'Lead Time & QC')
+        ] %}
+        {% for v_key, v_label in views %}
+        <button type="button" onclick="switchReportView('{{ v_key }}')"
+                class="min-h-[40px] px-3.5 py-2 rounded-lg text-xs font-semibold whitespace-nowrap transition border {% if filters.view == v_key %}bg-brand-600 text-white border-brand-600{% else %}bg-white text-slate-700 border-slate-200 hover:bg-slate-50{% endif %}">
+            {{ v_label }}
         </button>
+        {% endfor %}
     </div>
 
-    <!-- FILTER TOOLBAR (Screen Only) -->
-    <div class="no-print bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
-        <div class="relative flex-1 min-w-[200px]">
-            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
-            <input type="text" id="report-search" placeholder="Search requisition title or invoice/challan number…"
-                   class="w-full min-h-[44px] pl-9 pr-4 py-2 border border-slate-200 rounded-lg text-sm text-slate-900 placeholder-slate-400 bg-slate-50 focus:bg-white transition"
-                   oninput="filterReports()">
-        </div>
-        <select id="payment-filter" onchange="filterReports()"
-                class="min-h-[44px] py-2 px-3.5 border border-slate-200 rounded-lg text-sm font-medium text-slate-800 bg-slate-50 focus:bg-white transition">
-            <option value="all">All Payments</option>
-            <option value="pending">Pending Payment</option>
-            <option value="paid">Paid</option>
-        </select>
-    </div>
-
-    <!-- A4 DOCUMENT SHEET -->
-    <div class="a4-sheet a4-sheet-framed overflow-hidden">
-        <!-- Formal A4 Letterhead Header (Visible on both screen document canvas & A4 print) -->
+    <!-- A4 DOCUMENT SHEET (Screen & Print) -->
+    <div class="a4-sheet overflow-hidden">
+        <!-- Formal A4 Letterhead Header -->
         <div class="px-5 py-5 sm:px-8 sm:py-6 border-b-2 border-slate-900 bg-white">
             <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                 <div>
-                    <h2 class="text-base sm:text-lg font-extrabold text-slate-900 uppercase tracking-tight">Wener Trading Company</h2>
-                    <p class="text-[11px] text-slate-500 font-medium mt-0.5">Procurement &amp; Supply Chain Division · Delivery &amp; Payment Register</p>
+                    <h2 class="text-base sm:text-lg font-bold text-slate-900 uppercase tracking-tight">Wener Trading Company</h2>
+                    <p class="text-xs text-slate-600 mt-0.5">
+                        Procurement &amp; Supply Chain Analytics ·
+                        <span class="font-semibold text-slate-800">
+                            {% if filters.view == 'suppliers' %}Supplier Spend &amp; Performance Report
+                            {% elif filters.view == 'pipeline' %}Requisition Status Pipeline Report
+                            {% elif filters.view == 'lead_time' %}Lead Time &amp; Quality Control Report
+                            {% else %}Procurement &amp; Delivery Register{% endif %}
+                        </span>
+                    </p>
+                    <p class="text-[11px] text-slate-500 font-mono mt-1">
+                        Period: {{ period_label }} · Basis: {{ 'QC Completed' if filters.date_field == 'qc_done' else 'Created Date' }} · Status: {{ filters.status | replace('_', ' ') | title }}
+                    </p>
                 </div>
                 <div class="sm:text-right">
                     <span class="inline-block font-mono text-[11px] font-bold text-slate-800 bg-slate-100 border border-slate-300 px-2.5 py-1 rounded">
-                        A4 REGISTER · {{ report_data|length }} RECORD{{ 'S' if report_data|length != 1 else '' }}
+                        A4 REGISTER · {{ kpis.total_count }} RECORD{{ 'S' if kpis.total_count != 1 else '' }}
                     </span>
+                    {% if generated_at %}
+                    <div class="text-[11px] text-slate-500 font-mono mt-1">Generated: {{ generated_at }}</div>
+                    {% endif %}
                 </div>
             </div>
 
-            {% if report_data %}
-            {% set paid_count = report_data | selectattr('requisition.payment_status', 'equalto', 'paid') | list | length %}
-            {% set pending_count = (report_data | length) - paid_count %}
-            <div class="mt-4 pt-3 border-t border-slate-200 grid grid-cols-3 gap-3 text-xs">
+            <!-- Dynamic KPI Strip -->
+            <div class="mt-4 pt-4 border-t border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-5 gap-4 wes-stagger">
                 <div>
-                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Total Completed</span>
-                    <span class="font-mono text-base font-bold text-slate-900 tabular-nums">{{ report_data|length }}</span>
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Orders</span>
+                    <span class="font-mono text-lg font-bold text-slate-900 tabular-nums">{{ kpis.total_count }}</span>
+                    <span class="block text-[11px] text-slate-500">{{ kpis.closed_count }} closed · {{ kpis.active_count }} active</span>
                 </div>
+                {% if can_see_prices %}
                 <div>
-                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Paid</span>
-                    <span class="font-mono text-base font-bold text-emerald-700 tabular-nums">{{ paid_count }}</span>
-                </div>
-                <div>
-                    <span class="block text-[10px] font-bold uppercase tracking-wider text-slate-500">Pending Payment</span>
-                    <span class="font-mono text-base font-bold text-amber-700 tabular-nums">{{ pending_count }}</span>
-                </div>
-            </div>
-            {% endif %}
-        </div>
-
-        {% if report_data %}
-        <!-- DESKTOP & PRINT A4 TABLE -->
-        <div class="hidden md:block print:block overflow-x-auto">
-            <table class="w-full text-left border-collapse text-xs">
-                <thead>
-                    <tr class="bg-slate-50 border-b border-slate-300 text-[10px] font-bold text-slate-600 uppercase tracking-wider">
-                        <th class="py-3 px-4 w-10 text-center">#</th>
-                        <th class="py-3 px-4">Requisition</th>
-                        <th class="py-3 px-4">Challan / Invoice</th>
-                        <th class="py-3 px-4 text-right">Lead Time</th>
-                        <th class="py-3 px-4">Prepared By</th>
-                        <th class="py-3 px-4 text-center">Payment</th>
-                        <th class="py-3 px-4 text-right no-print">Documents</th>
-                    </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-200" id="report-table-body">
-                    {% for item in report_data %}
-                    <tr class="report-item print-avoid-break hover:bg-slate-50/70 transition" data-payment="{{ item.requisition.payment_status }}">
-                        <td class="py-3 px-4 text-center font-mono text-slate-500">{{ loop.index }}</td>
-                        <td class="py-3 px-4">
-                            <a href="/requisitions/{{ item.requisition.id }}" class="font-semibold text-slate-900 hover:text-brand-700 report-title block">
-                                {{ item.requisition.title }}
-                            </a>
-                            <span class="font-mono text-[10px] text-slate-500">{{ item.requisition.reference_code }}</span>
-                        </td>
-                        <td class="py-3 px-4 font-mono font-medium text-slate-700 report-invoice">
-                            {{ item.requisition.invoice_number or '—' }}
-                        </td>
-                        <td class="py-3 px-4 text-right font-mono font-semibold text-slate-800">
-                            {% if item.duration_days is not none %}{{ item.duration_days }} d{% else %}—{% endif %}
-                        </td>
-                        <td class="py-3 px-4 text-slate-700">
-                            {{ item.requisition.creator.full_name if item.requisition.creator else 'System' }}
-                        </td>
-                        <td class="py-3 px-4 text-center">
-                            <span class="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider border
-                                {% if item.requisition.payment_status == 'paid' %}bg-emerald-50 text-emerald-900 border-emerald-200
-                                {% else %}bg-amber-50 text-amber-900 border-amber-200{% endif %}">
-                                {{ item.requisition.payment_status }}
-                            </span>
-                        </td>
-                        <td class="py-3 px-4 text-right no-print">
-                            <div class="inline-flex items-center gap-1.5">
-                                {% if item.requisition.invoice_url %}
-                                <a href="{{ item.requisition.invoice_url }}" target="_blank" rel="noopener"
-                                   class="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-semibold transition">
-                                    Challan
-                                </a>
-                                {% endif %}
-                                {% if item.requisition.delivery_image_url %}
-                                <a href="{{ item.requisition.delivery_image_url }}" target="_blank" rel="noopener"
-                                   class="px-2.5 py-1 rounded-md border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-semibold transition">
-                                    Photo
-                                </a>
-                                {% endif %}
-                                {% if not item.requisition.invoice_url and not item.requisition.delivery_image_url %}
-                                <span class="text-slate-400">—</span>
-                                {% endif %}
-                            </div>
-                        </td>
-                    </tr>
-                    {% endfor %}
-                </tbody>
-            </table>
-        </div>
-
-        <!-- MOBILE CARD STACK (Hidden on desktop & print) -->
-        <div class="md:hidden no-print divide-y divide-slate-200" id="report-list">
-            {% for item in report_data %}
-            <div class="report-item-mobile p-4 space-y-2.5" data-payment="{{ item.requisition.payment_status }}">
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0 flex-1">
-                        <a href="/requisitions/{{ item.requisition.id }}" class="font-bold text-sm text-slate-900 truncate block report-title">{{ item.requisition.title }}</a>
-                        <p class="text-xs text-slate-500 mt-0.5">Challan: <span class="font-mono font-semibold text-slate-700 report-invoice">{{ item.requisition.invoice_number or 'N/A' }}</span></p>
-                    </div>
-                    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider border shrink-0
-                        {% if item.requisition.payment_status == 'paid' %}bg-emerald-50 text-emerald-900 border-emerald-200
-                        {% else %}bg-amber-50 text-amber-900 border-amber-200{% endif %}">
-                        {{ item.requisition.payment_status }}
-                    </span>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-100 text-xs">
-                    <div>
-                        <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Lead Time</span>
-                        <span class="font-mono font-bold text-slate-800">{% if item.duration_days is not none %}{{ item.duration_days }} days{% else %}—{% endif %}</span>
-                    </div>
-                    <div>
-                        <span class="block text-[10px] font-bold text-slate-400 uppercase tracking-wider">Prepared By</span>
-                        <span class="font-semibold text-slate-700 truncate block">{{ item.requisition.creator.full_name if item.requisition.creator else 'System' }}</span>
-                    </div>
-                </div>
-
-                {% if item.requisition.invoice_url or item.requisition.delivery_image_url %}
-                <div class="flex gap-2 pt-2">
-                    {% if item.requisition.invoice_url %}
-                    <a href="{{ item.requisition.invoice_url }}" target="_blank" class="flex-1 min-h-[44px] bg-slate-50 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-100 transition flex items-center justify-center">
-                        View Challan
-                    </a>
-                    {% endif %}
-                    {% if item.requisition.delivery_image_url %}
-                    <a href="{{ item.requisition.delivery_image_url }}" target="_blank" class="flex-1 min-h-[44px] bg-slate-50 border border-slate-200 text-slate-700 rounded-lg text-xs font-semibold hover:bg-slate-100 transition flex items-center justify-center">
-                        Delivery Photo
-                    </a>
-                    {% endif %}
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Total Value</span>
+                    <span class="font-mono text-lg font-bold text-brand-700 tabular-nums">৳{{ (kpis.total_value or 0) | money_inr }}</span>
+                    <span class="block text-[11px] text-slate-500">Paid: ৳{{ (kpis.paid_value or 0) | money_inr }}</span>
                 </div>
                 {% endif %}
+                <div>
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Payment Split</span>
+                    <span class="font-mono text-lg font-bold text-emerald-700 tabular-nums">{{ kpis.paid_count }} <span class="text-xs font-normal text-slate-500">paid</span></span>
+                    <span class="block text-[11px] text-amber-700 font-medium">{{ kpis.pending_count }} pending</span>
+                </div>
+                <div>
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">Avg Lead Time</span>
+                    <span class="font-mono text-lg font-bold text-slate-900 tabular-nums">{% if kpis.avg_lead_days is not none %}{{ kpis.avg_lead_days }} d{% else %}—{% endif %}</span>
+                    <span class="block text-[11px] text-slate-500">Decision to QC</span>
+                </div>
+                <div>
+                    <span class="block text-[11px] font-semibold uppercase tracking-wider text-slate-500">QC Pass Rate</span>
+                    <span class="font-mono text-lg font-bold text-slate-900 tabular-nums">{% if kpis.avg_qc_pass_rate is not none %}{{ kpis.avg_qc_pass_rate }}%{% else %}—{% endif %}</span>
+                    <span class="block text-[11px] text-slate-500">Accepted quantity</span>
+                </div>
             </div>
-            {% endfor %}
         </div>
 
-        <!-- A4 PRINT FOOTER SIGN-OFF -->
+        <!-- ══ VIEW 1: A4 EXECUTIVE REGISTER ══════════════════════════════ -->
+        {% if filters.view == 'register' %}
+            {% if report_data %}
+            <div class="hidden md:block print:block overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-300 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                            <th class="py-3 px-3 w-10 text-center">#</th>
+                            <th class="py-3 px-3">Requisition</th>
+                            <th class="py-3 px-3 col-supplier">Supplier</th>
+                            <th class="py-3 px-3 col-challan">Challan / Invoice</th>
+                            <th class="py-3 px-3 col-status">Status</th>
+                            <th class="py-3 px-3 text-right col-lead">Lead Time</th>
+                            {% if can_see_prices %}
+                            <th class="py-3 px-3 text-right col-value">Value (BDT)</th>
+                            {% endif %}
+                            <th class="py-3 px-3 col-officer">Officer</th>
+                            <th class="py-3 px-3 text-center col-payment">Payment</th>
+                            <th class="py-3 px-3 text-right no-print">Docs</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        {% for item in report_data %}
+                        <tr class="print-avoid-break hover:bg-slate-50/80 transition">
+                            <td class="py-3 px-3 text-center font-mono text-slate-500">{{ loop.index }}</td>
+                            <td class="py-3 px-3">
+                                <a href="/requisitions/{{ item.requisition.id }}" class="font-semibold text-slate-900 hover:text-brand-700 block">{{ item.requisition.title }}</a>
+                                <span class="font-mono text-[11px] text-slate-500">{{ item.requisition.reference_code }} · {{ item.requisition.created_at | format_date_bst('%d %b %Y') }}</span>
+                            </td>
+                            <td class="py-3 px-3 text-slate-700 col-supplier">{{ item.winning_vendor.company_name if item.winning_vendor else '—' }}</td>
+                            <td class="py-3 px-3 font-mono text-slate-700 col-challan">{{ item.requisition.invoice_number or '—' }}</td>
+                            <td class="py-3 px-3 col-status">{{ render_status_badge(item.canonical_status) }}</td>
+                            <td class="py-3 px-3 text-right font-mono font-semibold text-slate-800 col-lead">{% if item.duration_days is not none %}{{ item.duration_days }} d{% else %}—{% endif %}</td>
+                            {% if can_see_prices %}
+                            <td class="py-3 px-3 text-right font-mono font-semibold text-slate-900 col-value">{% if item.awarded_value is not none %}৳{{ item.awarded_value | money_inr }}{% else %}—{% endif %}</td>
+                            {% endif %}
+                            <td class="py-3 px-3 text-slate-700 col-officer">{{ item.requisition.creator.full_name if item.requisition.creator else 'System' }}</td>
+                            <td class="py-3 px-3 text-center col-payment">
+                                <span class="inline-flex items-center text-[11px] font-semibold px-2 py-0.5 rounded-full uppercase border
+                                    {% if item.requisition.payment_status == 'paid' %}bg-emerald-50 text-emerald-900 border-emerald-200
+                                    {% else %}bg-amber-50 text-amber-900 border-amber-200{% endif %}">
+                                    {{ item.requisition.payment_status or 'pending' }}
+                                </span>
+                            </td>
+                            <td class="py-3 px-3 text-right no-print">
+                                <div class="inline-flex items-center gap-1">
+                                    {% if item.requisition.invoice_url %}
+                                    <a href="{{ item.requisition.invoice_url }}" target="_blank" rel="noopener" class="px-2 py-1 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-semibold">Challan</a>
+                                    {% endif %}
+                                    {% if item.requisition.delivery_image_url %}
+                                    <a href="{{ item.requisition.delivery_image_url }}" target="_blank" rel="noopener" class="px-2 py-1 rounded border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-[11px] font-semibold">Photo</a>
+                                    {% endif %}
+                                    {% if not item.requisition.invoice_url and not item.requisition.delivery_image_url %}
+                                    <span class="text-slate-400">—</span>
+                                    {% endif %}
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Mobile Cards -->
+            <div class="md:hidden no-print divide-y divide-slate-200">
+                {% for item in report_data %}
+                <div class="p-4 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <div class="min-w-0">
+                            <a href="/requisitions/{{ item.requisition.id }}" class="font-bold text-sm text-slate-900 block truncate">{{ item.requisition.title }}</a>
+                            <div class="text-xs text-slate-500 font-mono mt-0.5">{{ item.requisition.reference_code }} · {{ item.requisition.invoice_number or 'No challan' }}</div>
+                        </div>
+                        {{ render_status_badge(item.canonical_status) }}
+                    </div>
+                    <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 text-xs">
+                        <div><span class="text-slate-500 block">Supplier</span><span class="font-semibold text-slate-800">{{ item.winning_vendor.company_name if item.winning_vendor else '—' }}</span></div>
+                        <div><span class="text-slate-500 block">Lead Time</span><span class="font-mono font-semibold text-slate-800">{% if item.duration_days is not none %}{{ item.duration_days }} d{% else %}—{% endif %}</span></div>
+                        {% if can_see_prices %}
+                        <div><span class="text-slate-500 block">Awarded Value</span><span class="font-mono font-semibold text-slate-900">{% if item.awarded_value is not none %}৳{{ item.awarded_value | money_inr }}{% else %}—{% endif %}</span></div>
+                        {% endif %}
+                        <div><span class="text-slate-500 block">Payment</span><span class="font-semibold uppercase text-slate-800">{{ item.requisition.payment_status or 'pending' }}</span></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="p-12 text-center">
+                <p class="text-sm font-semibold text-slate-900">No matching procurement records</p>
+                <p class="text-xs text-slate-500 mt-1">Adjust the calendar date range or filter criteria above and click Generate Report.</p>
+            </div>
+            {% endif %}
+
+        <!-- ══ VIEW 2: SUPPLIER SPEND & PERFORMANCE ═══════════════════════ -->
+        {% elif filters.view == 'suppliers' %}
+            {% if supplier_breakdown %}
+            <div class="p-5 sm:p-8 space-y-5">
+                <div class="space-y-3">
+                    {% for sup in supplier_breakdown %}
+                    <div class="print-avoid-break">
+                        <div class="flex items-center justify-between text-xs mb-1">
+                            <span class="font-semibold text-slate-900">{{ sup.company_name }}</span>
+                            <span class="font-mono text-slate-700">
+                                {{ sup.order_count }} order{{ 's' if sup.order_count != 1 else '' }}
+                                {% if can_see_prices and sup.total_value %} · <strong>৳{{ sup.total_value | money_inr }}</strong> ({{ sup.share_pct }}%){% endif %}
+                                {% if sup.avg_lead_days is not none %} · Avg {{ sup.avg_lead_days }}d{% endif %}
+                            </span>
+                        </div>
+                        <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                            <div class="wes-bar-fill h-full bg-brand-600 rounded-full" style="width: {{ sup.bar_pct }}%"></div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+            {% else %}
+            <div class="p-12 text-center">
+                <p class="text-sm font-semibold text-slate-900">No awarded supplier data for this filter</p>
+                <p class="text-xs text-slate-500 mt-1">Supplier spend appears once requisitions have an awarded supplier.</p>
+            </div>
+            {% endif %}
+
+        <!-- ══ VIEW 3: STATUS PIPELINE BREAKDOWN ══════════════════════════ -->
+        {% elif filters.view == 'pipeline' %}
+            <div class="p-5 sm:p-8 space-y-4">
+                {% for st in status_breakdown %}
+                <div class="print-avoid-break">
+                    <div class="flex items-center justify-between text-xs mb-1">
+                        <span class="font-semibold text-slate-900">{{ st.label }}</span>
+                        <span class="font-mono text-slate-700">
+                            <strong>{{ st.count }}</strong> ({{ st.share_pct }}%)
+                            {% if can_see_prices and st.value %} · ৳{{ st.value | money_inr }}{% endif %}
+                        </span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="wes-bar-fill h-full bg-slate-800 rounded-full" style="width: {{ st.bar_pct }}%"></div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+
+        <!-- ══ VIEW 4: LEAD TIME & QC PERFORMANCE ═════════════════════════ -->
+        {% elif filters.view == 'lead_time' %}
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50 border-b border-slate-300 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                            <th class="py-3 px-4">Requisition</th>
+                            <th class="py-3 px-4">Supplier</th>
+                            <th class="py-3 px-4 text-right">Lead Time</th>
+                            <th class="py-3 px-4 text-right">Accepted Qty</th>
+                            <th class="py-3 px-4 text-right">Rejected Qty</th>
+                            <th class="py-3 px-4 text-right">QC Pass Rate</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-200">
+                        {% for item in report_data %}
+                        <tr class="print-avoid-break">
+                            <td class="py-3 px-4 font-semibold text-slate-900">{{ item.requisition.title }}</td>
+                            <td class="py-3 px-4 text-slate-700">{{ item.winning_vendor.company_name if item.winning_vendor else '—' }}</td>
+                            <td class="py-3 px-4 text-right font-mono font-semibold text-slate-800">{% if item.duration_days is not none %}{{ item.duration_days }} days{% else %}—{% endif %}</td>
+                            <td class="py-3 px-4 text-right font-mono text-emerald-700">{{ item.accepted_qty | qty_format if item.accepted_qty else '—' }}</td>
+                            <td class="py-3 px-4 text-right font-mono text-rose-700">{{ item.rejected_qty | qty_format if item.rejected_qty else '—' }}</td>
+                            <td class="py-3 px-4 text-right font-mono font-bold text-slate-900">{% if item.qc_pass_rate is not none %}{{ item.qc_pass_rate }}%{% else %}—{% endif %}</td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="6" class="py-10 text-center text-slate-500">No records match the current filters.</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% endif %}
+
+        <!-- A4 PRINT SIGN-OFF FOOTER -->
         <div class="print-only-block px-8 py-6 mt-6 border-t border-slate-300">
             <div class="grid grid-cols-2 gap-12 pt-8 text-xs text-slate-700">
-                <div class="border-t border-slate-500 pt-1.5 text-center">Prepared By (Procurement)</div>
-                <div class="border-t border-slate-500 pt-1.5 text-center">Verified By (Management)</div>
+                <div class="border-t border-slate-600 pt-1.5 text-center">Prepared By (Procurement)</div>
+                <div class="border-t border-slate-600 pt-1.5 text-center">Verified By (Management)</div>
             </div>
         </div>
-        {% else %}
-        <div class="p-12 text-center">
-            <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center mx-auto mb-3 text-slate-400">
-                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-            </div>
-            <p class="text-sm font-semibold text-slate-900">No completed delivery reports yet</p>
-            <p class="text-xs text-slate-500 mt-1">Completed orders appear in this A4 register once Quality Control receiving is finalized.</p>
-        </div>
-        {% endif %}
     </div>
 
 </div>
 
 {% block scripts %}
 <script>
-function filterReports() {
-    const q = (document.getElementById('report-search').value || '').toLowerCase();
-    const p = document.getElementById('payment-filter').value;
-    document.querySelectorAll('.report-item, .report-item-mobile').forEach(item => {
-        const title = (item.querySelector('.report-title')?.textContent || '').toLowerCase();
-        const invoice = (item.querySelector('.report-invoice')?.textContent || '').toLowerCase();
-        const payment = item.dataset.payment || '';
-        const matchSearch = title.includes(q) || invoice.includes(q);
-        const matchPayment = p === 'all' || p === payment;
-        item.style.display = (matchSearch && matchPayment) ? '' : 'none';
+function setDateMode(mode) {
+    document.getElementById('input-date-mode').value = mode;
+    const isSingle = mode === 'single';
+    document.getElementById('date-range-group').classList.toggle('hidden', isSingle);
+    document.getElementById('date-single-group').classList.toggle('hidden', !isSingle);
+    const btnR = document.getElementById('btn-mode-range');
+    const btnS = document.getElementById('btn-mode-single');
+    if (btnR && btnS) {
+        btnR.className = 'min-h-[38px] px-3 py-1.5 rounded-md text-xs font-semibold transition ' + (!isSingle ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900');
+        btnS.className = 'min-h-[38px] px-3 py-1.5 rounded-md text-xs font-semibold transition ' + (isSingle ? 'bg-white text-slate-900 shadow-2xs' : 'text-slate-600 hover:text-slate-900');
+    }
+}
+
+function applyDatePreset(fromIso, toIso) {
+    setDateMode('range');
+    document.getElementById('input-date-from').value = fromIso;
+    document.getElementById('input-date-to').value = toIso;
+    document.getElementById('input-date-on').value = '';
+    document.getElementById('report-filter-form').submit();
+}
+
+function switchReportView(viewKey) {
+    document.getElementById('input-report-view').value = viewKey;
+    document.getElementById('report-filter-form').submit();
+}
+
+function toggleReportCol(colClass, visible) {
+    document.querySelectorAll('.' + colClass).forEach(el => {
+        el.style.display = visible ? '' : 'none';
     });
 }
 </script>

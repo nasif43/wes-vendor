@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     default_cc: str = ""
 
     # SMS Gateway (RML Connect / Route Mobile BD)
-    sms_enabled: bool = False
+    sms_enabled: bool = True
     sms_api_url: str = "https://apibd.rmlconnect.net:8443/bulksms/personalizedbulksms"
     sms_username: str = ""
     sms_password: str = ""

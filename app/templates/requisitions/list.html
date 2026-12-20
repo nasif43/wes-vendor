@@ -52,7 +52,7 @@
                 <button type="button" onclick="window.print()"
                         class="min-h-[44px] inline-flex items-center gap-1.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-3.5 py-2 rounded-xl text-xs font-bold transition shadow-xs active:scale-95">
                     <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
-                    🖨️ Print Register (A4)
+                    Print Register (A4)
                 </button>
 
                 <!-- VIEW TOGGLE BUTTONS -->
@@ -162,7 +162,7 @@
                                 </span>
                                 {% else %}
                                 <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                                    ✓ All {{ item.total_invited }} quotes received
+                                    All {{ item.total_invited }} quotes received
                                 </span>
                                 {% endif %}
                             </div>
@@ -279,7 +279,7 @@
                         </span>
                         {% else %}
                         <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200">
-                            ✓ All {{ item.total_invited }} quotes received
+                            All {{ item.total_invited }} quotes received
                         </span>
                         {% endif %}
                     </div>
@@ -307,7 +307,7 @@
                 <!-- Card Actions (44px touch targets) -->
                 <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
                     <a href="/requisitions/{{ req.id }}" class="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs transition active:scale-95 border border-brand-200">
-                        📄 Open Worksheet
+                        Open Worksheet
                     </a>
                     {% if user and user.can_see_quotes and (item.stage in ('in_progress', 'negotiating', 'awarded') or (req.vendor_links and req.vendor_links|selectattr('status', 'equalto', 'submitted')|list|length > 0)) %}
                     <a href="/quotations/compare/{{ req.id }}" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-xs border border-indigo-200 transition active:scale-95" title="Compare Quotations">
@@ -317,7 +317,7 @@
                     {% endif %}
                     {% if user and user.can_perform_qc and item.stage in ('submitted', 'received') %}
                     <a href="/requisitions/{{ req.id }}/receive?qc=1" class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs transition active:scale-95">
-                        ✅ QC
+                        QC
                     </a>
                     {% endif %}
                 </div>

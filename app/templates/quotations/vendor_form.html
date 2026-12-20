@@ -279,7 +279,7 @@
                     <p class="text-blue-100 font-semibold" data-i18n-bn="ছবি তুলতে ট্যাপ করুন" data-i18n-en="Tap to take photo">ছবি তুলতে ট্যাপ করুন</p>
                     <p class="text-blue-300 text-xs mt-1" data-i18n-bn="বা গ্যালারি/ফাইল থেকে নির্বাচন করুন (বাধ্যতামূলক)" data-i18n-en="or choose from gallery/files (mandatory)">বা গ্যালারি/ফাইল থেকে নির্বাচন করুন (বাধ্যতামূলক)</p>
                 </div>
-                <img id="image-preview" class="hidden max-h-48 mx-auto rounded-xl">
+                <img id="image-preview" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="Quotation preview" class="hidden max-h-48 mx-auto rounded-xl">
                 <p id="file-chosen-name" class="text-xs text-emerald-300 font-semibold mt-2 hidden"></p>
             </label>
             <div id="file-error-msg" class="hidden text-xs text-amber-300 font-semibold mt-2 flex items-center gap-1.5">
@@ -501,7 +501,7 @@ function previewImage(input) {
         const file = input.files[0];
         const fileNameEl = document.getElementById('file-chosen-name');
         if (fileNameEl) {
-            fileNameEl.textContent = '✓ ' + file.name;
+            fileNameEl.textContent = 'Attached: ' + file.name;
             fileNameEl.classList.remove('hidden');
         }
         if (file.type.startsWith('image/')) {

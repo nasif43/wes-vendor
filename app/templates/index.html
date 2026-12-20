@@ -9,7 +9,7 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
             <h1 class="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                Welcome back{% if user and user.full_name %}, {{ user.full_name.split(' ')[0] }}{% endif %} 👋
+                Welcome back{% if user and user.full_name %}, {{ user.full_name.split(' ')[0] }}{% endif %}
             </h1>
             <p class="text-xs text-slate-500 font-medium mt-1">Overview of requisitions, supplier quotes, management decisions, and delivery QC.</p>
         </div>
@@ -154,14 +154,14 @@
                                         <div class="inline-flex items-center gap-1.5 justify-end">
                                             {% if user and user.can_perform_qc and st == 'submitted' %}
                                             <a href="/requisitions/{{ req.id }}/receive" class="inline-block px-2.5 py-1.5 bg-blue-50 text-blue-700 hover:bg-blue-600 hover:text-white rounded-lg text-[11px] font-bold transition active:scale-95">
-                                                🚚 Receive
+                                                Receive
                                             </a>
                                             <a href="/requisitions/{{ req.id }}/receive?qc=1" class="inline-block px-2.5 py-1.5 bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white rounded-lg text-[11px] font-bold transition active:scale-95">
-                                                ✅ Do QC
+                                                Do QC
                                             </a>
                                             {% elif user and user.can_perform_qc and st == 'received' %}
                                             <a href="/requisitions/{{ req.id }}/receive?qc=1" class="inline-block px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-bold transition active:scale-95">
-                                                ✅ Do QC
+                                                Do QC
                                             </a>
                                             {% endif %}
                                             <a href="/requisitions/{{ req.id }}" class="inline-block px-3 py-1.5 bg-slate-100 hover:bg-brand-50 hover:text-brand-600 text-slate-700 rounded-lg text-[11px] font-bold transition active:scale-95">

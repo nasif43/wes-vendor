@@ -22,7 +22,8 @@
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
         <div>
             <h1 class="text-xl font-bold text-slate-900 flex items-center gap-2">
-                👥 Users &amp; Permissions
+                <svg class="w-5 h-5 text-brand-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+                Users &amp; Permissions
             </h1>
             <p class="text-xs text-slate-500 font-medium mt-0.5">
                 Manage internal employee accounts, assign organizational roles, and configure menu access.
@@ -176,7 +177,7 @@
                         <label class="flex items-start gap-2 cursor-pointer bg-white p-2.5 rounded-lg border border-slate-200 hover:border-brand-300">
                             <input type="checkbox" name="can_access_audit" id="new-perm-audit" value="true" class="mt-0.5 w-4 h-4 rounded text-amber-600 focus:ring-amber-500">
                             <div>
-                                <span class="font-bold text-slate-800 block">📋 Activity Audit Log</span>
+                                <span class="font-bold text-slate-800 block">Activity Audit Log</span>
                                 <span class="text-[10px] text-slate-400 italic">Access system-wide activity log</span>
                             </div>
                         </label>
@@ -184,7 +185,7 @@
                         <label class="flex items-start gap-2 cursor-pointer bg-white p-2.5 rounded-lg border border-slate-200 hover:border-brand-300">
                             <input type="checkbox" name="can_access_users" id="new-perm-users" value="true" class="mt-0.5 w-4 h-4 rounded text-brand-600 focus:ring-brand-500">
                             <div>
-                                <span class="font-bold text-slate-800 block">👥 Users &amp; Permissions</span>
+                                <span class="font-bold text-slate-800 block">Users &amp; Permissions</span>
                                 <span class="text-[10px] text-slate-400 italic">Access user management &amp; role administration</span>
                             </div>
                         </label>
@@ -192,7 +193,7 @@
                         <label class="flex items-start gap-2 cursor-pointer bg-white p-2.5 rounded-lg border border-slate-200 hover:border-brand-300">
                             <input type="checkbox" name="can_access_settings" id="new-perm-settings" value="true" class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
                             <div>
-                                <span class="font-bold text-slate-800 block">⚙️ System Settings</span>
+                                <span class="font-bold text-slate-800 block">System Settings</span>
                                 <span class="text-[10px] text-slate-400 italic">Access CC emails &amp; letterhead settings</span>
                             </div>
                         </label>
@@ -205,7 +206,7 @@
                     Cancel
                 </button>
                 <button type="submit" class="w-full sm:w-auto min-h-[44px] px-5 py-2.5 bg-brand-600 hover:bg-brand-700 text-white rounded-xl text-xs font-bold transition shadow-xs active:scale-95 inline-flex items-center justify-center gap-1.5">
-                    ✓ Create User
+                    Create User
                 </button>
             </div>
         </form>
@@ -239,7 +240,7 @@
                                 {% elif role_str == 'qc_receiver' %}
                                 *QC &amp; Delivery Receiver*
                                 {% elif role_str == 'procurement_manager' %}
-                                <span class="text-indigo-700 font-bold not-italic">🛡️ Procurement Manager</span>
+                                <span class="text-indigo-700 font-bold not-italic inline-flex items-center gap-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>Procurement Manager</span>
                                 {% else %}
                                 *Procurement Executive* <!-- *Procurement Specialist* -->
                                 {% endif %}
@@ -264,25 +265,25 @@
                 <!-- Active Permissions Pills -->
                 <div class="flex flex-wrap gap-1.5 pt-2 border-t border-slate-100">
                     {% if target.can_view_all_requisitions %}
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80">👁️ All Orders</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200/80">All Orders</span>
                     {% endif %}
                     {% if target.can_view_quotations or target.can_see_quotes %}
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80">📄 Quoted Rates</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200/80">Quoted Rates</span>
                     {% endif %}
                     {% if target.can_do_qc or target.can_perform_qc %}
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">🚚 QC Receiving</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">QC Receiving</span>
                     {% endif %}
                     {% if target.is_management or target.has_management_authority %}
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200/80">🔒 Mgmt Authority</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-purple-50 text-purple-700 border border-purple-200/80">Mgmt Authority</span>
                     {% endif %}
                     {% if target.has_audit_access %}
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/80">📋 Audit Log</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 border border-amber-200/80">Audit Log</span>
                     {% endif %}
                     {% if target.has_users_access %}
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 border border-brand-200/80">👥 Users Admin</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 border border-brand-200/80">Users Admin</span>
                     {% endif %}
                     {% if target.has_settings_access %}
-                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-200/80">⚙️ Settings</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-teal-50 text-teal-700 border border-teal-200/80">Settings</span>
                     {% endif %}
                 </div>
             </div>
@@ -318,7 +319,7 @@
                             onclick="openPasswordModal(this.dataset.userId, this.dataset.fullName, this.dataset.identifier)"
                             class="inline-flex items-center justify-center min-w-[44px] min-h-[44px] px-3 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold transition active:scale-95"
                             title="Update Password">
-                        <span>🔑</span>
+                        <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
                     </button>
                 </div>
 
@@ -424,7 +425,7 @@
                         <label class="flex items-start gap-2.5 cursor-pointer bg-white p-3 rounded-lg border border-slate-200 hover:border-brand-300">
                             <input type="checkbox" name="can_view_all_requisitions" id="modal-perm-view-all" value="true" class="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500">
                             <div>
-                                <span class="font-bold text-slate-800 block">👁️ All Orders Visibility</span>
+                                <span class="font-bold text-slate-800 block">All Orders Visibility</span>
                                 <span class="text-[10px] text-slate-500 italic">View, monitor, and search ALL requisitions and work orders company-wide</span>
                             </div>
                         </label>
@@ -432,7 +433,7 @@
                         <label class="flex items-start gap-2.5 cursor-pointer bg-white p-3 rounded-lg border border-slate-200 hover:border-brand-300">
                             <input type="checkbox" name="can_view_quotations" id="modal-perm-view-quotes" value="true" class="mt-0.5 w-4 h-4 rounded text-brand-600 focus:ring-brand-500">
                             <div>
-                                <span class="font-bold text-slate-800 block">📄 Quotation Pricing</span>
+                                <span class="font-bold text-slate-800 block">Quotation Pricing</span>
                                 <span class="text-[10px] text-slate-500 italic">Inspect quoted item rates, totals, and financial comparisons</span>
                             </div>
                         </label>
@@ -440,7 +441,7 @@
                         <label class="flex items-start gap-2.5 cursor-pointer bg-white p-3 rounded-lg border border-slate-200 hover:border-brand-300">
                             <input type="checkbox" name="can_do_qc" id="modal-perm-do-qc" value="true" class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
                             <div>
-                                <span class="font-bold text-slate-800 block">🚚 QC &amp; Goods Receiving</span>
+                                <span class="font-bold text-slate-800 block">QC &amp; Goods Receiving</span>
                                 <span class="text-[10px] text-slate-500 italic">Inspect incoming shipments, record defect counts and approve QC</span>
                             </div>
                         </label>
@@ -448,7 +449,7 @@
                         <label class="flex items-start gap-2.5 cursor-pointer bg-white p-3 rounded-lg border border-slate-200 hover:border-brand-300">
                             <input type="checkbox" name="is_management" id="modal-perm-is-mgmt" value="true" class="mt-0.5 w-4 h-4 rounded text-purple-600 focus:ring-purple-500">
                             <div>
-                                <span class="font-bold text-slate-800 block">🔒 Management Authority</span>
+                                <span class="font-bold text-slate-800 block">Management Authority</span>
                                 <span class="text-[10px] text-slate-500 italic">Shortlist suppliers, issue negotiations, award work orders &amp; cancel reqs</span>
                             </div>
                         </label>
@@ -461,7 +462,7 @@
                         <label class="flex items-start gap-2.5 cursor-pointer bg-white p-3 rounded-lg border border-slate-200 hover:border-brand-300">
                             <input type="checkbox" name="can_access_audit" id="modal-perm-audit" value="true" class="mt-0.5 w-4 h-4 rounded text-amber-600 focus:ring-amber-500">
                             <div>
-                                <span class="font-bold text-slate-800 block">📋 Audit Log</span>
+                                <span class="font-bold text-slate-800 block">Audit Log</span>
                                 <span class="text-[10px] text-slate-500 italic">Access /audit trail</span>
                             </div>
                         </label>
@@ -469,7 +470,7 @@
                         <label class="flex items-start gap-2.5 cursor-pointer bg-white p-3 rounded-lg border border-slate-200 hover:border-brand-300">
                             <input type="checkbox" name="can_access_users" id="modal-perm-users" value="true" class="mt-0.5 w-4 h-4 rounded text-brand-600 focus:ring-brand-500">
                             <div>
-                                <span class="font-bold text-slate-800 block">👥 Users &amp; Permissions</span>
+                                <span class="font-bold text-slate-800 block">Users &amp; Permissions</span>
                                 <span class="text-[10px] text-slate-500 italic">Access /users admin</span>
                             </div>
                         </label>
@@ -477,7 +478,7 @@
                         <label class="flex items-start gap-2.5 cursor-pointer bg-white p-3 rounded-lg border border-slate-200 hover:border-brand-300">
                             <input type="checkbox" name="can_access_settings" id="modal-perm-settings" value="true" class="mt-0.5 w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500">
                             <div>
-                                <span class="font-bold text-slate-800 block">⚙️ System Settings</span>
+                                <span class="font-bold text-slate-800 block">System Settings</span>
                                 <span class="text-[10px] text-slate-500 italic">Access /settings configuration</span>
                             </div>
                         </label>
