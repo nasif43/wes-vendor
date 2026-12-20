@@ -176,7 +176,7 @@ async def issue_work_order(
     Called by Procurement after management selects winner.
     Generates PDF with active letterhead and emails it to the supplier.
     """
-    if user.role not in [UserRole.PROCUREMENT, UserRole.ADMIN]:
+    if not (user.is_procurement or user.role == UserRole.ADMIN):
         return RedirectResponse(
             url=f"/requisitions/{req_id}?error=Only+Procurement+can+issue+work+orders",
             status_code=303
@@ -193,6 +193,11 @@ async def issue_work_order(
         return RedirectResponse(url="/requisitions", status_code=303)
     if not (user.can_see_all_requisitions or req.created_by == user.id):
         return RedirectResponse(url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303)
+    if req.status in (RequisitionStatus.CANCELLED, RequisitionStatus.REJECTED, RequisitionStatus.CLOSED):
+        return RedirectResponse(
+            url=f"/requisitions/{req_id}?error=Cannot+issue+work+order+on+a+{req.status.value}+requisition",
+            status_code=303,
+        )
 
     rv_result = await db.execute(
         select(RequisitionVendor).where(RequisitionVendor.id == rv_id)
@@ -212,11 +217,14 @@ async def issue_work_order(
             status_code=303
         )
 
-    # Check if WO already issued for this link
+    # Check if WO already issued for this supplier on this requisition (covers v1 + v2 links)
     existing = await db.execute(
-        select(WorkOrder).where(WorkOrder.requisition_vendor_id == rv_id)
+        select(WorkOrder).where(
+            (WorkOrder.requisition_vendor_id == rv_id)
+            | ((WorkOrder.requisition_id == req_id) & (WorkOrder.vendor_id == rv.vendor_id))
+        )
     )
-    if existing.scalar_one_or_none():
+    if existing.scalars().first():
         return RedirectResponse(
             url=f"/requisitions/{req_id}?error=Work+order+already+issued+for+this+supplier",
             status_code=303

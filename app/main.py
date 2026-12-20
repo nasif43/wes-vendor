@@ -195,12 +195,12 @@ async def index(
         from sqlalchemy import text
         combined_stmt = text("""
         SELECT 
-            (SELECT SUM(CASE WHEN qc_done = false AND status != 'closed' THEN 1 ELSE 0 END) FROM requisitions) as open_req,
-            (SELECT SUM(CASE WHEN qc_done = true THEN 1 ELSE 0 END) FROM requisitions) as delivered_req,
-            (SELECT SUM(CASE WHEN qc_done = true AND payment_status != 'paid' THEN 1 ELSE 0 END) FROM requisitions) as pending_pay,
+            (SELECT SUM(CASE WHEN qc_done = false AND status NOT IN ('closed', 'cancelled', 'rejected') THEN 1 ELSE 0 END) FROM requisitions) as open_req,
+            (SELECT SUM(CASE WHEN qc_done = true OR status = 'closed' THEN 1 ELSE 0 END) FROM requisitions) as delivered_req,
+            (SELECT SUM(CASE WHEN (qc_done = true OR status = 'closed') AND payment_status != 'paid' THEN 1 ELSE 0 END) FROM requisitions) as pending_pay,
             (SELECT COUNT(*) FROM vendors WHERE is_active = true AND is_temporary = false) as total_vendors,
             (SELECT COUNT(*) FROM decisions WHERE management_approved IS NULL) as pending_decisions,
-            (SELECT COUNT(*) FROM decisions d JOIN requisitions r ON d.requisition_id = r.id WHERE d.management_approved = true AND r.qc_done = false) as confirmed_orders
+            (SELECT COUNT(*) FROM decisions d JOIN requisitions r ON d.requisition_id = r.id WHERE d.management_approved = true AND r.qc_done = false AND r.status NOT IN ('closed', 'cancelled', 'rejected')) as confirmed_orders
         """)
         combined_r = await db.execute(combined_stmt)
         row = combined_r.fetchone()
@@ -217,6 +217,8 @@ async def index(
         recent_req_stmt = sa_select(Requisition).order_by(Requisition.created_at.desc()).limit(5)
         if user.role == UserRole.QC_RECEIVER and not user.can_view_all_requisitions:
             recent_req_stmt = recent_req_stmt.where(Requisition.status.in_([
+                RequisitionStatus.WORK_ORDER_ISSUED.value,
+                RequisitionStatus.RECEIVING.value,
                 RequisitionStatus.SUBMITTED.value,
                 RequisitionStatus.RECEIVED.value,
                 RequisitionStatus.CLOSED.value,

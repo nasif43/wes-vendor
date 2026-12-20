@@ -87,6 +87,38 @@ class Requisition(Base):
     def reference_code(self) -> str:
         return f"REQ-{self.id[:8].upper()}"
 
+    @property
+    def active_vendor_links(self) -> list["RequisitionVendor"]:
+        """Return one canonical RequisitionVendor link per unique supplier (prevents v1+v2 double-counting).
+
+        - During NEGOTIATING: keeps the highest negotiation_version per vendor so v2 pending status is tracked.
+        - Otherwise: prefers a submitted link first, then highest negotiation_version.
+        """
+        links = self.vendor_links or []
+        if not links:
+            return []
+        status_val = self.status.value if hasattr(self.status, "value") else str(self.status or "")
+        is_negotiating = status_val == RequisitionStatus.NEGOTIATING.value
+
+        best_by_vendor: dict[str, RequisitionVendor] = {}
+        order: list[str] = []
+        for lnk in links:
+            vid = lnk.vendor_id
+            if vid not in best_by_vendor:
+                best_by_vendor[vid] = lnk
+                order.append(vid)
+                continue
+            cur = best_by_vendor[vid]
+            if is_negotiating:
+                cand_key = (lnk.negotiation_version or 1, 1 if lnk.is_submitted else 0)
+                cur_key = (cur.negotiation_version or 1, 1 if cur.is_submitted else 0)
+            else:
+                cand_key = (1 if lnk.is_submitted else 0, lnk.negotiation_version or 1)
+                cur_key = (1 if cur.is_submitted else 0, cur.negotiation_version or 1)
+            if cand_key > cur_key:
+                best_by_vendor[vid] = lnk
+        return [best_by_vendor[vid] for vid in order]
+
 
 class RequisitionVendor(Base):
     """Links a Requisition to a Vendor (internally 'vendor', displayed as 'supplier' in UI)."""

@@ -271,8 +271,8 @@ async def _build_report_context(
             "accepted_qty": accepted_qty,
             "rejected_qty": rejected_qty,
             "qc_pass_rate": qc_pass_rate,
-            "quote_count": sum(1 for vl in (req.vendor_links or []) if vl.is_submitted),
-            "invited_count": len(req.vendor_links or []),
+            "quote_count": sum(1 for vl in req.active_vendor_links if vl.is_submitted),
+            "invited_count": len(req.active_vendor_links),
         })
 
     # Sorting

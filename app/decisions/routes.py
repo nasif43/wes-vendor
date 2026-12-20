@@ -51,6 +51,21 @@ async def create_decision(
             status_code=303,
         )
 
+    result = await db.execute(select(Requisition).where(Requisition.id == req_id))
+    req = result.scalar_one_or_none()
+    if not req:
+        return RedirectResponse(url="/requisitions?error=Requisition+not+found", status_code=303)
+
+    current = req.status
+    if isinstance(current, str):
+        current = RequisitionStatus(current)
+
+    if current in (RequisitionStatus.CLOSED, RequisitionStatus.CANCELLED, RequisitionStatus.REJECTED):
+        return RedirectResponse(
+            url=f"/quotations/compare/{req_id}?error=Cannot+award+a+{current.value}+requisition",
+            status_code=303,
+        )
+
     # Check if decision already exists
     existing = await db.execute(
         select(Decision).where(Decision.requisition_id == req_id)
@@ -58,6 +73,38 @@ async def create_decision(
     if existing.scalar_one_or_none():
         return RedirectResponse(
             url=f"/quotations/compare/{req_id}?error=Winner+already+selected",
+            status_code=303,
+        )
+
+    # Verify the selected vendor is actually linked to this requisition
+    vl_check = await db.execute(
+        select(RequisitionVendor).where(
+            RequisitionVendor.requisition_id == req_id,
+            RequisitionVendor.vendor_id == vendor_id,
+        )
+    )
+    if not vl_check.scalars().first():
+        return RedirectResponse(
+            url=f"/quotations/compare/{req_id}?error=Selected+supplier+is+not+part+of+this+requisition",
+            status_code=303,
+        )
+
+    from app.requisitions.service import transition_requisition_status, InvalidStateTransitionError
+    # Validate and apply state transition BEFORE committing Decision so orphaned decisions cannot be persisted
+    try:
+        await transition_requisition_status(
+            db,
+            requisition=req,
+            target_status=RequisitionStatus.AWARDED,
+            actor=user,
+            action_name="WINNER_SELECTED",
+            notes=f"Winner: vendor_id={vendor_id}. Selected by {user.full_name}. Awaiting work order issuance by Procurement.",
+        )
+    except InvalidStateTransitionError as e:
+        logger.warning("Could not transition req %s to AWARDED (current=%s): %s", req_id, current, e)
+        await db.rollback()
+        return RedirectResponse(
+            url=f"/quotations/compare/{req_id}?error=Cannot+select+winner+while+requisition+is+in+{current.value}+state",
             status_code=303,
         )
 
@@ -71,41 +118,6 @@ async def create_decision(
         work_order_status="pending_issuance",
     )
     db.add(decision)
-
-    result = await db.execute(select(Requisition).where(Requisition.id == req_id))
-    req = result.scalar_one_or_none()
-    if req:
-        from app.requisitions.service import transition_requisition_status
-        # Transition to AWARDED — procurement can now issue work order
-        current = req.status
-        if isinstance(current, str):
-            current = RequisitionStatus(current)
-        
-        # Allow transitioning from IN_PROGRESS or NEGOTIATING to AWARDED
-        target = RequisitionStatus.AWARDED
-        try:
-            await transition_requisition_status(
-                db,
-                requisition=req,
-                target_status=target,
-                actor=user,
-                action_name="WINNER_SELECTED",
-                notes=f"Winner: vendor_id={vendor_id}. Selected by {user.full_name}. Awaiting work order issuance by Procurement.",
-            )
-        except Exception as e:
-            logger.warning("Could not transition to AWARDED (current=%s): %s", current, e)
-            # Fall back — try SUBMITTED for legacy compat
-            try:
-                await transition_requisition_status(
-                    db,
-                    requisition=req,
-                    target_status=RequisitionStatus.SUBMITTED,
-                    actor=user,
-                    action_name="WINNER_SELECTED",
-                    notes=f"Winner: vendor_id={vendor_id}. Selected by {user.full_name}.",
-                )
-            except Exception:
-                pass
 
     # Send decision notification emails & companion SMS to all vendors
     try:

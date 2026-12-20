@@ -124,16 +124,6 @@ async def vendor_quote_form(
             request, "quotations/vendor_invalid.html", status_code=404
         )
         
-    if link.requisition and link.requisition.status in ('cancelled', 'rejected'):
-        return templates.TemplateResponse(
-            request, "quotations/vendor_invalid.html", status_code=403
-        )
-        
-    if link.status == 'cancelled':
-        return templates.TemplateResponse(
-            request, "quotations/vendor_invalid.html", status_code=403
-        )
-
     supplier_items = None  # None means show all items
     if link.shortlisted_items:
         from app.requisitions.models import ShortlistedItem
@@ -146,11 +136,30 @@ async def vendor_quote_form(
                 item['original_index'] = si.item_index
                 supplier_items.append(item)
 
+    # Already-submitted suppliers always see confirmation page (even after award/close)
     if link.quotation:
         return templates.TemplateResponse(
             request,
             "quotations/vendor_thanks.html",
             {"vendor": link.vendor, "req": link.requisition, "supplier_items": supplier_items},
+        )
+
+    req_status_val = (
+        link.requisition.status.value
+        if (link.requisition and hasattr(link.requisition.status, "value"))
+        else str(link.requisition.status or "") if link.requisition else ""
+    )
+    if req_status_val in (
+        "cancelled", "rejected", "closed", "awarded",
+        "work_order_issued", "receiving", "received", "submitted",
+    ):
+        return templates.TemplateResponse(
+            request, "quotations/vendor_invalid.html", status_code=403
+        )
+
+    if link.status == 'cancelled':
+        return templates.TemplateResponse(
+            request, "quotations/vendor_invalid.html", status_code=403
         )
 
     return templates.TemplateResponse(
@@ -191,7 +200,18 @@ async def submit_quotation(
             request, "quotations/vendor_invalid.html", status_code=404
         )
         
-    if link.requisition and link.requisition.status in ('cancelled', 'rejected'):
+    if link.quotation:
+        return RedirectResponse(url=f"/vendor-quote/{token}", status_code=303)
+
+    req_status_val = (
+        link.requisition.status.value
+        if (link.requisition and hasattr(link.requisition.status, "value"))
+        else str(link.requisition.status or "") if link.requisition else ""
+    )
+    if req_status_val in (
+        "cancelled", "rejected", "closed", "awarded",
+        "work_order_issued", "receiving", "received", "submitted",
+    ):
         return templates.TemplateResponse(
             request, "quotations/vendor_invalid.html", status_code=403
         )
@@ -200,9 +220,6 @@ async def submit_quotation(
         return templates.TemplateResponse(
             request, "quotations/vendor_invalid.html", status_code=403
         )
-
-    if link.quotation:
-        return RedirectResponse(url=f"/vendor-quote/{token}", status_code=303)
 
     if link.vendor and link.vendor.is_temporary:
         if not company_name or not contact_person or not phone or not contact_email:
@@ -310,21 +327,26 @@ async def submit_quotation(
         quote_version=quote_ver,
         quoted_quantity=quoted_qty,
     )
-    db.add(quotation)
-    link.status = "submitted"
-    if link.requisition:
-        from app.requisitions.models import RequisitionStatus
-        if link.requisition.status in (RequisitionStatus.DRAFT, RequisitionStatus.NEW):
-            from app.requisitions.service import transition_requisition_status
-            await transition_requisition_status(
-                db,
-                requisition=link.requisition,
-                target_status=RequisitionStatus.IN_PROGRESS,
-                actor=None,
-                action_name="QUOTATION_RECEIVED",
-                notes=f"Quotation submitted by supplier {link.vendor.company_name if link.vendor else 'Supplier'}",
-            )
-    await db.flush()
+    from sqlalchemy.exc import IntegrityError
+    try:
+        db.add(quotation)
+        link.status = "submitted"
+        if link.requisition:
+            from app.requisitions.models import RequisitionStatus
+            if link.requisition.status in (RequisitionStatus.DRAFT, RequisitionStatus.NEW):
+                from app.requisitions.service import transition_requisition_status
+                await transition_requisition_status(
+                    db,
+                    requisition=link.requisition,
+                    target_status=RequisitionStatus.IN_PROGRESS,
+                    actor=None,
+                    action_name="QUOTATION_RECEIVED",
+                    notes=f"Quotation submitted by supplier {link.vendor.company_name if link.vendor else 'Supplier'}",
+                )
+        await db.flush()
+    except IntegrityError:
+        await db.rollback()
+        return RedirectResponse(url=f"/vendor-quote/{token}", status_code=303)
 
     # ── Audit log for Quotation Submission ─────────────────────────────────────
     from app.audit.models import AuditLog

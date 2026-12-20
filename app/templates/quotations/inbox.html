@@ -30,8 +30,9 @@
     {% if requisitions %}
     <div class="space-y-4">
         {% for req in requisitions %}
-        {% set submitted_links = req.vendor_links | selectattr('is_submitted') | list %}
-        {% set total_links = req.vendor_links | length %}
+        {% set active_links = req.active_vendor_links %}
+        {% set submitted_links = active_links | selectattr('is_submitted') | list %}
+        {% set total_links = active_links | length %}
         {% set pending_count = total_links - submitted_links | length %}
         <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-2xs transition hover:border-slate-300">
 
@@ -75,9 +76,9 @@
             </div>
 
             <!-- VENDOR ROWS -->
-            {% if req.vendor_links %}
+            {% if active_links %}
             <div class="divide-y divide-slate-100">
-                {% for link in req.vendor_links %}
+                {% for link in active_links %}
                 {% set has_submitted = link.is_submitted %}
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 sm:px-4 hover:bg-slate-50/80 transition gap-2.5">
                     <div class="flex items-start sm:items-center gap-3 min-w-0">
@@ -85,6 +86,9 @@
                         <div class="min-w-0">
                             <div class="flex items-center gap-2 flex-wrap">
                                 <span class="text-sm text-slate-900 font-bold truncate">{{ link.vendor.company_name }}</span>
+                                {% if link.negotiation_version == 2 %}
+                                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-orange-50 text-orange-700 border border-orange-200">v2</span>
+                                {% endif %}
                                 {% if has_submitted %}
                                 <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                                     Submitted

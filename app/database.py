@@ -251,18 +251,39 @@ async def init_db() -> None:
                 if not col_exists("work_orders", col):
                     await conn.execute(text(f"ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS {col} {defn}"))
 
-            # ── Self-heal desynced requisition_vendors.status rows ───────────────────
-            # Historical bug: POST /quotations/detail/{id}/status allowed resetting a
-            # quoted link back to 'pending' without deleting the quotation row.
-            try:
-                await conn.execute(text("""
-                    UPDATE requisition_vendors
-                    SET status = 'submitted'
-                    WHERE status = 'pending'
-                      AND id IN (SELECT DISTINCT requisition_vendor_id FROM quotations)
-                """))
-            except Exception as e:
-                logger.warning("requisition_vendors status self-heal skipped: %s", e)
+            # ── Self-heal desynced status rows (idempotent) ──────────────────────────
+            # 1. Repair requisition_vendors stuck in 'pending' despite having a quotation row.
+            # 2. Deactivate leftover 'pending' unquoted links on cancelled/rejected requisitions.
+            # 3. Promote 'draft'/'new' requisitions that already have quotations to 'in_progress'.
+            for heal_sql in [
+                """
+                UPDATE requisition_vendors
+                SET status = 'submitted'
+                WHERE status = 'pending'
+                  AND id IN (SELECT DISTINCT requisition_vendor_id FROM quotations)
+                """,
+                """
+                UPDATE requisition_vendors
+                SET status = 'cancelled'
+                WHERE status = 'pending'
+                  AND id NOT IN (SELECT DISTINCT requisition_vendor_id FROM quotations)
+                  AND requisition_id IN (SELECT id FROM requisitions WHERE status IN ('cancelled', 'rejected'))
+                """,
+                """
+                UPDATE requisitions
+                SET status = 'in_progress'
+                WHERE status IN ('draft', 'new')
+                  AND id IN (
+                      SELECT DISTINCT rv.requisition_id
+                      FROM requisition_vendors rv
+                      JOIN quotations q ON q.requisition_vendor_id = rv.id
+                  )
+                """,
+            ]:
+                try:
+                    await conn.execute(text(heal_sql))
+                except Exception as e:
+                    logger.warning("Startup self-heal skipped: %s", e)
 
             # ── Indexes — CREATE INDEX IF NOT EXISTS (idempotent, one-time cost) ─────
             for idx_sql in [
@@ -278,6 +299,7 @@ async def init_db() -> None:
                 "CREATE INDEX IF NOT EXISTS idx_user_profiles_email ON user_profiles(email)",
                 "CREATE INDEX IF NOT EXISTS idx_vendors_is_active ON vendors(is_active)",
                 "CREATE INDEX IF NOT EXISTS idx_quotations_req_vendor_id ON quotations(requisition_vendor_id)",
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_quotations_rv_version ON quotations(requisition_vendor_id, quote_version)",
                 "CREATE INDEX IF NOT EXISTS idx_work_orders_requisition_id ON work_orders(requisition_id)",
                 "CREATE INDEX IF NOT EXISTS idx_work_orders_vendor_id ON work_orders(vendor_id)",
                 "CREATE INDEX IF NOT EXISTS idx_supplier_ratings_vendor_id ON supplier_ratings(vendor_id)",
@@ -420,13 +442,34 @@ async def init_db() -> None:
                 if not col_exists("work_orders", col):
                     await conn.execute(text(f"ALTER TABLE work_orders ADD COLUMN {col} {defn}"))
 
-            # ── Self-heal desynced requisition_vendors.status rows (SQLite) ──────────
-            try:
-                await conn.execute(text("""
-                    UPDATE requisition_vendors
-                    SET status = 'submitted'
-                    WHERE status = 'pending'
-                      AND id IN (SELECT DISTINCT requisition_vendor_id FROM quotations)
-                """))
-            except Exception as e:
-                logger.warning("requisition_vendors SQLite status self-heal skipped: %s", e)
+            # ── Self-heal desynced status rows & unique guard (SQLite) ───────────────
+            for heal_sql in [
+                """
+                UPDATE requisition_vendors
+                SET status = 'submitted'
+                WHERE status = 'pending'
+                  AND id IN (SELECT DISTINCT requisition_vendor_id FROM quotations)
+                """,
+                """
+                UPDATE requisition_vendors
+                SET status = 'cancelled'
+                WHERE status = 'pending'
+                  AND id NOT IN (SELECT DISTINCT requisition_vendor_id FROM quotations)
+                  AND requisition_id IN (SELECT id FROM requisitions WHERE status IN ('cancelled', 'rejected'))
+                """,
+                """
+                UPDATE requisitions
+                SET status = 'in_progress'
+                WHERE status IN ('draft', 'new')
+                  AND id IN (
+                      SELECT DISTINCT rv.requisition_id
+                      FROM requisition_vendors rv
+                      JOIN quotations q ON q.requisition_vendor_id = rv.id
+                  )
+                """,
+                "CREATE UNIQUE INDEX IF NOT EXISTS uq_quotations_rv_version ON quotations(requisition_vendor_id, quote_version)",
+            ]:
+                try:
+                    await conn.execute(text(heal_sql))
+                except Exception as e:
+                    logger.warning("SQLite startup self-heal/index skipped: %s", e)

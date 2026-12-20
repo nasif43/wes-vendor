@@ -49,6 +49,17 @@ async def receive_requisition_form(
             url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303
         )
 
+    if req.status in (
+        RequisitionStatus.DRAFT,
+        RequisitionStatus.NEW,
+        RequisitionStatus.CANCELLED,
+        RequisitionStatus.REJECTED,
+    ):
+        return RedirectResponse(
+            url=f"/requisitions/{req_id}?error=Cannot+record+delivery+for+a+{req.status.value}+requisition",
+            status_code=303,
+        )
+
     # Build receive_items from winning quotation form_data
     receive_items = []
     dec_res = await db.execute(select(Decision).where(Decision.requisition_id == req_id))
@@ -129,6 +140,17 @@ async def receive_requisition_submit(
     if not user.can_perform_qc:
         return RedirectResponse(
             url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303
+        )
+
+    if req.status in (
+        RequisitionStatus.DRAFT,
+        RequisitionStatus.NEW,
+        RequisitionStatus.CANCELLED,
+        RequisitionStatus.REJECTED,
+    ):
+        return RedirectResponse(
+            url=f"/requisitions/{req_id}?error=Cannot+record+delivery+for+a+{req.status.value}+requisition",
+            status_code=303,
         )
 
     # Delivery photo is mandatory
@@ -225,7 +247,7 @@ async def receive_requisition_submit(
 
     await db.flush()
 
-    # Find winning work order (if any) for timer stop
+    # Find winning work order(s) (if any) for timer stop
     wo = None
     try:
         from app.work_orders.models import WorkOrder
@@ -233,11 +255,15 @@ async def receive_requisition_submit(
             select(WorkOrder).where(WorkOrder.requisition_id == req_id)
             .order_by(WorkOrder.issued_at.desc())
         )
-        wo = wo_res.scalars().first()
-        if wo and qc_done:
+        all_wos = wo_res.scalars().all()
+        wo = all_wos[0] if all_wos else None
+        if all_wos and qc_done:
             from datetime import timezone
-            wo.delivery_completed_at = datetime.now(timezone.utc)
-            wo.status = "closed"
+            completed_ts = datetime.now(timezone.utc)
+            for active_wo in all_wos:
+                if active_wo.status != "closed":
+                    active_wo.delivery_completed_at = completed_ts
+                    active_wo.status = "closed"
     except Exception:
         logger.warning("Could not find/update work order for req %s", req_id)
 

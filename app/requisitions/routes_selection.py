@@ -239,6 +239,21 @@ async def add_temporary_vendor(
     if not req:
         return RedirectResponse(url="/requisitions", status_code=303)
 
+    from app.requisitions.models import RequisitionStatus
+    if req.status in (
+        RequisitionStatus.AWARDED,
+        RequisitionStatus.WORK_ORDER_ISSUED,
+        RequisitionStatus.RECEIVING,
+        RequisitionStatus.RECEIVED,
+        RequisitionStatus.CLOSED,
+        RequisitionStatus.CANCELLED,
+        RequisitionStatus.REJECTED,
+    ):
+        return RedirectResponse(
+            url=f"/quotations/compare/{req_id}?error=Cannot+start+negotiation+for+a+{req.status.value}+requisition",
+            status_code=303,
+        )
+
     if not (user.can_see_all_requisitions or req.created_by == user.id):
         await db.commit()
         return RedirectResponse(url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303)
@@ -421,6 +436,21 @@ async def start_negotiation(
     if not req:
         return RedirectResponse(url="/requisitions", status_code=303)
 
+    from app.requisitions.models import RequisitionStatus
+    if req.status in (
+        RequisitionStatus.AWARDED,
+        RequisitionStatus.WORK_ORDER_ISSUED,
+        RequisitionStatus.RECEIVING,
+        RequisitionStatus.RECEIVED,
+        RequisitionStatus.CLOSED,
+        RequisitionStatus.CANCELLED,
+        RequisitionStatus.REJECTED,
+    ):
+        return RedirectResponse(
+            url=f"/quotations/compare/{req_id}?error=Cannot+start+negotiation+for+a+{req.status.value}+requisition",
+            status_code=303,
+        )
+
     # Find shortlisted vendor links (v1 only, not already v2)
     shortlisted_res = await db.execute(
         select(RequisitionVendor)
@@ -442,7 +472,9 @@ async def start_negotiation(
     for lnk in shortlisted:
         # Check if a v2 link already exists for this vendor in this req
         existing_v2_res = await db.execute(
-            select(RequisitionVendor).where(
+            select(RequisitionVendor)
+            .options(selectinload(RequisitionVendor.quotations))
+            .where(
                 RequisitionVendor.requisition_id == req_id,
                 RequisitionVendor.vendor_id == lnk.vendor_id,
                 RequisitionVendor.negotiation_version == 2,
@@ -450,7 +482,9 @@ async def start_negotiation(
         )
         existing_v2 = existing_v2_res.scalar_one_or_none()
         if existing_v2:
-            v2_links.append(existing_v2)
+            # Skip re-notifying suppliers who have already submitted their v2 revision
+            if not existing_v2.is_submitted:
+                v2_links.append(existing_v2)
             continue
 
         v2_link = RequisitionVendor(

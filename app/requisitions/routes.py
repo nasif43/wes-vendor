@@ -263,8 +263,9 @@ async def list_requisitions(
             if diff >= 0:
                 lead_time_days = round(diff, 1)
 
-        total_invited = len(req.vendor_links) if req.vendor_links else 0
-        submitted_count = len([l for l in req.vendor_links if l.is_submitted]) if req.vendor_links else 0
+        active_links = req.active_vendor_links
+        total_invited = len(active_links)
+        submitted_count = len([l for l in active_links if l.is_submitted])
         pending_count = total_invited - submitted_count
 
         items.append({
@@ -330,10 +331,7 @@ async def edit_requisition_page(
         return RedirectResponse(url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303)
 
     # Requisition cannot be edited if suppliers have already submitted quotations
-    has_submitted_quotes = any(
-        vl.status == "submitted" or (vl.quotations and len(vl.quotations) > 0)
-        for vl in (req.vendor_links or [])
-    )
+    has_submitted_quotes = any(vl.is_submitted for vl in (req.vendor_links or []))
     if has_submitted_quotes:
         await db.commit()
         return RedirectResponse(
@@ -383,10 +381,7 @@ async def update_requisition(
         return RedirectResponse(url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303)
 
     # Requisition cannot be edited if suppliers have already submitted quotations
-    has_submitted_quotes = any(
-        vl.status == "submitted" or (vl.quotations and len(vl.quotations) > 0)
-        for vl in (req.vendor_links or [])
-    )
+    has_submitted_quotes = any(vl.is_submitted for vl in (req.vendor_links or []))
     if has_submitted_quotes:
         await db.commit()
         return RedirectResponse(
@@ -583,7 +578,13 @@ async def view_requisition(
         return RedirectResponse(url="/requisitions", status_code=303)
 
     if user.role == UserRole.QC_RECEIVER and not user.can_view_all_requisitions:
-        if req.status not in (RequisitionStatus.SUBMITTED.value, RequisitionStatus.RECEIVED.value, RequisitionStatus.CLOSED.value):
+        if req.status not in (
+            RequisitionStatus.WORK_ORDER_ISSUED.value,
+            RequisitionStatus.RECEIVING.value,
+            RequisitionStatus.SUBMITTED.value,
+            RequisitionStatus.RECEIVED.value,
+            RequisitionStatus.CLOSED.value,
+        ):
             await db.commit()
             return RedirectResponse(url="/requisitions?error=Permission+denied", status_code=303)
     elif not user.can_see_all_requisitions and req.created_by != user.id:
@@ -606,6 +607,8 @@ async def view_requisition(
     wo_res = await db.execute(select(WorkOrder).where(WorkOrder.requisition_id == req_id))
     work_orders = wo_res.scalars().all()
     work_order_by_link = {wo.requisition_vendor_id: wo for wo in work_orders if wo.requisition_vendor_id}
+    work_order_by_vendor = {wo.vendor_id: wo for wo in work_orders if wo.vendor_id}
+    active_link_ids = {lnk.id for lnk in req.active_vendor_links}
 
     # UI status filter order (excludes legacy aliases)
     ui_status_list = [
@@ -630,6 +633,8 @@ async def view_requisition(
             "decision": decision,
             "work_orders": work_orders,
             "work_order_by_link": work_order_by_link,
+            "work_order_by_vendor": work_order_by_vendor,
+            "active_link_ids": active_link_ids,
             "return_view": return_view,
         },
     )
