@@ -279,9 +279,13 @@ async def edit_requisition_page(
         RequisitionStatus.CANCELLED,
     ]
 
-    return templates.TemplateResponse(
+    from app.requisitions.catalog import get_requisition_dropdown_catalog
+    dropdown_catalog = await get_requisition_dropdown_catalog(db)
 
-        request, "requisitions/edit.html", {"user": user, "req": req}
+    return templates.TemplateResponse(
+        request,
+        "requisitions/edit.html",
+        {"user": user, "req": req, "dropdown_catalog": dropdown_catalog},
     )
 
 @router.post("/{req_id}/edit")
@@ -381,9 +385,13 @@ async def new_requisition_page(
         RequisitionStatus.CANCELLED,
     ]
 
-    return templates.TemplateResponse(
+    from app.requisitions.catalog import get_requisition_dropdown_catalog
+    dropdown_catalog = await get_requisition_dropdown_catalog(db)
 
-        request, "requisitions/create.html", {"user": user, "categories": categories}
+    return templates.TemplateResponse(
+        request,
+        "requisitions/create.html",
+        {"user": user, "categories": categories, "dropdown_catalog": dropdown_catalog},
     )
 
 

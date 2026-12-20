@@ -1,0 +1,490 @@
+<!-- Shared Swedish-Hierarchy Combobox Popover & Inline Clear Controls for Requisition Worksheets -->
+<style>
+  /* Clean Scandinavian/Swedish hierarchy combobox & clear affordance */
+  .wes-combo-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 100%;
+  }
+  .wes-combo-input {
+    padding-right: 3.4rem !important;
+  }
+  .wes-combo-actions {
+    position: absolute;
+    right: 0.35rem;
+    top: 50%;
+    transform: translateY(-50%);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.125rem;
+    z-index: 2;
+  }
+  .wes-combo-clear,
+  .wes-combo-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.65rem;
+    height: 1.65rem;
+    border-radius: 0.45rem;
+    color: #94a3b8;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    transition: background-color 140ms ease, color 140ms ease, opacity 140ms ease, transform 140ms ease;
+  }
+  .wes-combo-clear:hover,
+  .wes-combo-toggle:hover {
+    background-color: #f1f5f9;
+    color: #0f172a;
+  }
+  .wes-combo-clear:active,
+  .wes-combo-toggle:active {
+    transform: scale(0.92);
+  }
+  .wes-combo-clear[hidden] {
+    display: none !important;
+  }
+  .wes-spec-wrap {
+    position: relative;
+  }
+  .wes-autofill-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    margin-top: 0.3rem;
+    padding: 0.2rem 0.5rem;
+    border-radius: 0.45rem;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-size: 11px;
+    color: #475569;
+  }
+  .wes-autofill-bar[hidden] {
+    display: none !important;
+  }
+  #wes-combobox-popover {
+    position: fixed;
+    z-index: 90;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 0.75rem;
+    box-shadow: 0 12px 32px -8px rgba(15, 23, 42, 0.16), 0 4px 12px -4px rgba(15, 23, 42, 0.08);
+    overflow: hidden;
+    display: none;
+    max-height: 300px;
+    min-width: 200px;
+  }
+  #wes-combobox-popover.is-open {
+    display: flex;
+    flex-direction: column;
+    animation: wesComboPop 130ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes wesComboPop {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .wes-combo-list {
+    overflow-y: auto;
+    max-height: 260px;
+    padding: 0.35rem;
+  }
+  .wes-combo-section {
+    padding: 0.35rem 0.6rem 0.2rem;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .wes-combo-option {
+    width: 100%;
+    text-align: left;
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.5rem;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+    transition: background-color 110ms ease;
+  }
+  .wes-combo-option:hover,
+  .wes-combo-option.is-active {
+    background: #f1f5f9;
+  }
+  .wes-combo-option-main {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 12px;
+    font-weight: 600;
+    color: #0f172a;
+  }
+  .wes-combo-option-meta {
+    font-size: 11px;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .wes-combo-badge {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 10px;
+    font-weight: 700;
+    color: #475569;
+    background: #e2e8f0;
+    padding: 0.05rem 0.38rem;
+    border-radius: 9999px;
+    flex-shrink: 0;
+  }
+  .wes-combo-empty {
+    padding: 0.75rem;
+    font-size: 11px;
+    color: #64748b;
+    text-align: center;
+  }
+</style>
+
+<div id="wes-combobox-popover" role="listbox" aria-label="Suggestions">
+  <div class="wes-combo-list" id="wes-combobox-list"></div>
+</div>
+
+<script id="wes-dropdown-catalog-data" type="application/json">{{ (dropdown_catalog or {'titles': [], 'items': [], 'previous_count': 0, 'units': []}) | tojson }}</script>
+
+<script>
+(function () {
+  let catalog = { titles: [], items: [], previous_count: 0, units: [] };
+  try {
+    const el = document.getElementById('wes-dropdown-catalog-data');
+    if (el && el.textContent) catalog = JSON.parse(el.textContent);
+  } catch (e) {
+    console.warn('Could not parse dropdown catalog:', e);
+  }
+
+  const popover = document.getElementById('wes-combobox-popover');
+  const listEl = document.getElementById('wes-combobox-list');
+  let activeInput = null;
+  let activeKind = null;
+  let activeOptions = [];
+  let highlightIdx = -1;
+
+  function syncClearButton(input) {
+    const wrap = input.closest('.wes-combo-wrap');
+    if (!wrap) return;
+    const clearBtn = wrap.querySelector('.wes-combo-clear');
+    if (!clearBtn) return;
+    clearBtn.hidden = !(input.value && input.value.length > 0);
+  }
+
+  function syncSpecClear(textarea) {
+    const td = textarea.closest('td');
+    if (!td) return;
+    const bar = td.querySelector('.wes-autofill-bar');
+    if (!bar) return;
+    const hasVal = textarea.value && textarea.value.trim().length > 0;
+    const isAutofilled = textarea.dataset.autofilled === '1';
+    bar.hidden = !hasVal;
+    const label = bar.querySelector('.wes-autofill-label');
+    if (label) {
+      label.textContent = isAutofilled ? 'Auto-filled from previous requisition' : 'Specification entered';
+    }
+  }
+
+  function buildOptions(kind, query) {
+    const q = (query || '').trim().toLowerCase();
+    if (kind === 'title') {
+      const matched = (catalog.titles || []).filter(t => !q || t.toLowerCase().includes(q));
+      return matched.map(t => ({ type: 'title', label: t, value: t, section: 'Previously Used Titles' }));
+    }
+    if (kind === 'unit') {
+      const matched = (catalog.units || []).filter(u => !q || u.toLowerCase().includes(q));
+      return matched.map(u => ({ type: 'unit', label: u, value: u, section: 'Units' }));
+    }
+    // kind === 'item'
+    const items = catalog.items || [];
+    const matched = items.filter(it => {
+      if (!q) return true;
+      return (it.name || '').toLowerCase().includes(q) || (it.description || '').toLowerCase().includes(q);
+    });
+    return matched.map(it => ({
+      type: 'item',
+      label: it.name,
+      value: it.name,
+      description: it.description || '',
+      unit: it.unit || '',
+      count: it.count || 0,
+      section: it.source === 'previous' ? 'Previously Requisitioned' : 'Standard Options',
+    }));
+  }
+
+  function positionPopover() {
+    if (!activeInput || !popover.classList.contains('is-open')) return;
+    const rect = activeInput.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const desiredWidth = Math.max(rect.width, activeKind === 'unit' ? 170 : 280);
+    const width = Math.min(desiredWidth, vw - 24);
+    let left = rect.left;
+    if (left + width > vw - 12) left = Math.max(12, vw - width - 12);
+
+    const spaceBelow = vh - rect.bottom - 12;
+    const spaceAbove = rect.top - 12;
+    const popHeight = Math.min(300, Math.max(spaceBelow, spaceAbove));
+
+    popover.style.width = width + 'px';
+    popover.style.left = left + 'px';
+    if (spaceBelow >= 180 || spaceBelow >= spaceAbove) {
+      popover.style.top = (rect.bottom + 4) + 'px';
+      popover.style.bottom = 'auto';
+      popover.style.maxHeight = Math.min(300, Math.max(140, spaceBelow)) + 'px';
+    } else {
+      popover.style.top = 'auto';
+      popover.style.bottom = (vh - rect.top + 4) + 'px';
+      popover.style.maxHeight = Math.min(300, Math.max(140, spaceAbove)) + 'px';
+    }
+  }
+
+  function renderPopover() {
+    if (!activeInput || !activeKind) return;
+    activeOptions = buildOptions(activeKind, activeInput.value);
+    highlightIdx = -1;
+    listEl.innerHTML = '';
+
+    if (activeOptions.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'wes-combo-empty';
+      empty.textContent = activeInput.value.trim()
+        ? 'Press Tab or keep typing to use "' + activeInput.value.trim() + '" as a new entry.'
+        : 'Type to enter a new value.';
+      listEl.appendChild(empty);
+      positionPopover();
+      return;
+    }
+
+    let lastSection = null;
+    activeOptions.forEach((opt, idx) => {
+      if (opt.section !== lastSection) {
+        lastSection = opt.section;
+        const sec = document.createElement('div');
+        sec.className = 'wes-combo-section';
+        sec.textContent = opt.section;
+        listEl.appendChild(sec);
+      }
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wes-combo-option';
+      btn.setAttribute('role', 'option');
+      btn.dataset.idx = String(idx);
+
+      const main = document.createElement('div');
+      main.className = 'wes-combo-option-main';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = opt.label;
+      main.appendChild(titleSpan);
+
+      if (opt.type === 'item') {
+        const rightMeta = document.createElement('span');
+        rightMeta.className = 'inline-flex items-center gap-1';
+        if (opt.unit) {
+          const uBadge = document.createElement('span');
+          uBadge.className = 'wes-combo-badge';
+          uBadge.textContent = opt.unit;
+          rightMeta.appendChild(uBadge);
+        }
+        if (opt.count > 0) {
+          const cBadge = document.createElement('span');
+          cBadge.className = 'wes-combo-badge';
+          cBadge.style.background = '#dbeafe';
+          cBadge.style.color = '#1e40af';
+          cBadge.textContent = '×' + opt.count;
+          rightMeta.appendChild(cBadge);
+        }
+        if (rightMeta.childNodes.length) main.appendChild(rightMeta);
+      }
+      btn.appendChild(main);
+
+      if (opt.description) {
+        const meta = document.createElement('div');
+        meta.className = 'wes-combo-option-meta';
+        meta.textContent = opt.description;
+        btn.appendChild(meta);
+      }
+
+      btn.addEventListener('mousedown', (ev) => {
+        ev.preventDefault();
+        selectOption(opt);
+      });
+      listEl.appendChild(btn);
+    });
+
+    positionPopover();
+  }
+
+  function selectOption(opt) {
+    if (!activeInput) return;
+    const input = activeInput;
+    input.value = opt.value;
+    syncClearButton(input);
+
+    if (opt.type === 'item') {
+      const row = input.closest('.item-row');
+      if (row) {
+        const descEl = row.querySelector('textarea[name="item_desc[]"]');
+        const unitEl = row.querySelector('input[name="item_unit[]"]');
+        if (descEl && opt.description && (!descEl.value.trim() || descEl.dataset.autofilled === '1')) {
+          descEl.value = opt.description;
+          descEl.dataset.autofilled = '1';
+          syncSpecClear(descEl);
+        }
+        if (unitEl && opt.unit && (!unitEl.value.trim() || unitEl.dataset.autofilled === '1')) {
+          unitEl.value = opt.unit;
+          unitEl.dataset.autofilled = '1';
+          syncClearButton(unitEl);
+        }
+      }
+    }
+
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    closePopover();
+    input.focus();
+  }
+
+  function openPopover(input, kind) {
+    activeInput = input;
+    activeKind = kind;
+    popover.classList.add('is-open');
+    renderPopover();
+  }
+
+  function closePopover() {
+    popover.classList.remove('is-open');
+    activeInput = null;
+    activeKind = null;
+    highlightIdx = -1;
+  }
+
+  function moveHighlight(delta) {
+    const buttons = listEl.querySelectorAll('.wes-combo-option');
+    if (!buttons.length) return;
+    highlightIdx = (highlightIdx + delta + buttons.length) % buttons.length;
+    buttons.forEach((b, i) => {
+      b.classList.toggle('is-active', i === highlightIdx);
+      if (i === highlightIdx) b.scrollIntoView({ block: 'nearest' });
+    });
+  }
+
+  function bindComboboxInput(input) {
+    if (!input || input.dataset.comboBound === '1') return;
+    input.dataset.comboBound = '1';
+    const kind = input.dataset.comboKind;
+    syncClearButton(input);
+
+    input.addEventListener('focus', () => openPopover(input, kind));
+    input.addEventListener('input', () => {
+      if (input.dataset.autofilled === '1') delete input.dataset.autofilled;
+      syncClearButton(input);
+      if (activeInput === input) renderPopover();
+      else openPopover(input, kind);
+    });
+    input.addEventListener('keydown', (e) => {
+      if (!popover.classList.contains('is-open') || activeInput !== input) {
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          openPopover(input, kind);
+        }
+        return;
+      }
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        moveHighlight(1);
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        moveHighlight(-1);
+      } else if (e.key === 'Enter' && highlightIdx >= 0 && activeOptions[highlightIdx]) {
+        e.preventDefault();
+        selectOption(activeOptions[highlightIdx]);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closePopover();
+      } else if (e.key === 'Tab') {
+        closePopover();
+      }
+    });
+    input.addEventListener('blur', () => {
+      setTimeout(() => {
+        if (activeInput === input) closePopover();
+      }, 140);
+    });
+
+    const wrap = input.closest('.wes-combo-wrap');
+    if (wrap) {
+      const clearBtn = wrap.querySelector('.wes-combo-clear');
+      if (clearBtn) {
+        clearBtn.addEventListener('click', (e) => {
+          e.preventDefault();
+          input.value = '';
+          delete input.dataset.autofilled;
+          syncClearButton(input);
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+          input.focus();
+          openPopover(input, kind);
+        });
+      }
+      const toggleBtn = wrap.querySelector('.wes-combo-toggle');
+      if (toggleBtn) {
+        toggleBtn.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          if (popover.classList.contains('is-open') && activeInput === input) {
+            closePopover();
+          } else {
+            input.focus();
+            openPopover(input, kind);
+          }
+        });
+      }
+    }
+  }
+
+  function bindSpecTextarea(textarea) {
+    if (!textarea || textarea.dataset.specBound === '1') return;
+    textarea.dataset.specBound = '1';
+    syncSpecClear(textarea);
+    textarea.addEventListener('input', () => {
+      delete textarea.dataset.autofilled;
+      syncSpecClear(textarea);
+    });
+    const td = textarea.closest('td');
+    const clearSpecBtn = td ? td.querySelector('.wes-spec-clear-btn') : null;
+    if (clearSpecBtn) {
+      clearSpecBtn.addEventListener('click', (e) => {
+        e.preventDefault();
+        textarea.value = '';
+        delete textarea.dataset.autofilled;
+        syncSpecClear(textarea);
+        textarea.focus();
+      });
+    }
+  }
+
+  window.initRequisitionComboboxes = function (root) {
+    const scope = root || document;
+    scope.querySelectorAll('input[data-combo-kind]').forEach(bindComboboxInput);
+    scope.querySelectorAll('textarea[name="item_desc[]"]').forEach(bindSpecTextarea);
+  };
+
+  window.addEventListener('scroll', positionPopover, true);
+  window.addEventListener('resize', positionPopover);
+  document.addEventListener('DOMContentLoaded', () => {
+    window.initRequisitionComboboxes(document);
+  });
+})();
+</script>
