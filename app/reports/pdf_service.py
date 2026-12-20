@@ -1,6 +1,9 @@
 import html
 import logging
+from datetime import UTC
+
 from weasyprint import HTML
+
 from app.utils.number_formatting import format_quantity
 
 logger = logging.getLogger(__name__)
@@ -24,18 +27,18 @@ def generate_rfq_pdf(
     issued_at=None,
 ) -> bytes | None:
     """Generate clean A4 portrait Request for Quotation (RFQ) PDF."""
-    from datetime import datetime as _dt, timezone as _tz
+    from datetime import datetime as _dt
     from zoneinfo import ZoneInfo
 
     if issued_at is None:
-        issued_at = _dt.now(_tz.utc)
+        issued_at = _dt.now(UTC)
 
     try:
         dhaka_tz = ZoneInfo("Asia/Dhaka")
         dhaka_time = (
             issued_at.astimezone(dhaka_tz)
             if issued_at.tzinfo
-            else issued_at.replace(tzinfo=_tz.utc).astimezone(dhaka_tz)
+            else issued_at.replace(tzinfo=UTC).astimezone(dhaka_tz)
         )
         date_str = dhaka_time.strftime("%B %d, %Y")
         time_str = dhaka_time.strftime("%I:%M %p")

@@ -135,6 +135,7 @@ async def get_procurement_manager_phones(db=None, for_user=None) -> list[str]:
         from sqlalchemy.ext.asyncio import AsyncSession
         from sqlalchemy.orm import object_session
         from sqlalchemy.util import greenlet_spawn
+
         from app.auth.models import UserProfile, UserRole
 
         stmt = select(UserProfile.phone).where(

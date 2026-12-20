@@ -1,6 +1,6 @@
 """Unit tests for RML Connect SMS gateway, CC routing, blind-pricing guardrails, and message formatting."""
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, patch
 
 import pytest
 

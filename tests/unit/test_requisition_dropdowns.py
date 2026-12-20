@@ -1,8 +1,6 @@
 """Unit tests for deduplicated requisition dropdown catalog (titles, items, units)."""
 from types import SimpleNamespace
 
-import pytest
-
 from app.requisitions.catalog import (
     DEFAULT_ITEM_OPTIONS,
     DEFAULT_UNIT_OPTIONS,

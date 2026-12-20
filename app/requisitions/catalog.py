@@ -6,6 +6,7 @@ requisition titles, line items (name + last spec + last unit), and units.
 from __future__ import annotations
 
 import re
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 

@@ -389,6 +389,11 @@
     syncClearButton(input);
 
     input.addEventListener('focus', () => openPopover(input, kind));
+    input.addEventListener('click', () => {
+      if (!popover.classList.contains('is-open') || activeInput !== input) {
+        openPopover(input, kind);
+      }
+    });
     input.addEventListener('input', () => {
       if (input.dataset.autofilled === '1') delete input.dataset.autofilled;
       syncClearButton(input);
