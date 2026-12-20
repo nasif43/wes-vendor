@@ -112,7 +112,7 @@
             </select>
 
             <!-- Preserve view -->
-            <input type="hidden" name="view" value="{{ view }}">
+            <input type="hidden" name="view" id="filter-view-input" value="{{ view }}">
         </form>
     </div>
 
@@ -142,12 +142,12 @@
                             {{ loop.index }}
                         </td>
                         <td class="py-3 px-3 border-r border-slate-200 font-mono font-bold text-brand-700 whitespace-nowrap">
-                            <a href="/requisitions/{{ req.id }}" class="hover:underline">
+                            <a href="/requisitions/{{ req.id }}?from_view=table" class="hover:underline">
                                 {{ req.reference_code }}
                             </a>
                         </td>
                         <td class="py-3 px-4 border-r border-slate-200">
-                            <a href="/requisitions/{{ req.id }}" class="font-bold text-slate-900 group-hover:text-brand-600 transition block">
+                            <a href="/requisitions/{{ req.id }}?from_view=table" class="font-bold text-slate-900 group-hover:text-brand-600 transition block">
                                 {{ req.title }}
                             </a>
                             <div class="text-[11px] text-slate-400 mt-0.5">
@@ -208,7 +208,7 @@
                         </td>
                         <td class="py-3 px-3 text-center no-print whitespace-nowrap">
                             <div class="flex items-center justify-center gap-1.5">
-                                <a href="/requisitions/{{ req.id }}" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
+                                <a href="/requisitions/{{ req.id }}?from_view=table" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs transition">
                                     Open &rarr;
                                 </a>
                                 {% if user and user.can_see_quotes and (item.stage in ('in_progress', 'negotiating', 'awarded') or (req.vendor_links and req.vendor_links|selectattr('status', 'equalto', 'submitted')|list|length > 0)) %}
@@ -264,7 +264,7 @@
 
                 <!-- Card Body: Title & Meta -->
                 <div>
-                    <a href="/requisitions/{{ req.id }}" class="font-bold text-slate-900 text-sm leading-snug hover:text-brand-600 transition block">
+                    <a href="/requisitions/{{ req.id }}?from_view=table" class="font-bold text-slate-900 text-sm leading-snug hover:text-brand-600 transition block">
                         {{ req.title }}
                     </a>
                     <div class="text-xs text-slate-400 mt-1 flex flex-wrap items-center gap-1.5">
@@ -306,7 +306,7 @@
 
                 <!-- Card Actions (44px touch targets) -->
                 <div class="flex flex-wrap items-center gap-2 pt-1 border-t border-slate-100">
-                    <a href="/requisitions/{{ req.id }}" class="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs transition active:scale-95 border border-brand-200">
+                    <a href="/requisitions/{{ req.id }}?from_view=table" class="min-h-[44px] flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 font-bold text-xs transition active:scale-95 border border-brand-200">
                         Open Worksheet
                     </a>
                     {% if user and user.can_see_quotes and (item.stage in ('in_progress', 'negotiating', 'awarded') or (req.vendor_links and req.vendor_links|selectattr('status', 'equalto', 'submitted')|list|length > 0)) %}
@@ -343,7 +343,7 @@
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage == 'draft' %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-slate-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}?from_view=kanban" class="block bg-white rounded-xl p-3.5 border border-slate-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
                         <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
@@ -370,7 +370,7 @@
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage == 'new' %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-sky-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}?from_view=kanban" class="block bg-white rounded-xl p-3.5 border border-sky-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
                         <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
@@ -397,12 +397,12 @@
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage == 'in_progress' %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-amber-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}?from_view=kanban" class="block bg-white rounded-xl p-3.5 border border-amber-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
                         <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
                             <span>Quotes In</span>
-                            <span class="font-bold text-amber-700 font-mono">{{ req.vendor_links | selectattr('status', 'equalto', 'submitted') | list | length }} / {{ req.vendor_links|length }}</span>
+                            <span class="font-bold text-amber-700 font-mono">{{ item.submitted_count }} / {{ item.total_invited }}</span>
                         </div>
                     </a>
                     {% else %}
@@ -424,7 +424,7 @@
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage == 'negotiating' %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-orange-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}?from_view=kanban" class="block bg-white rounded-xl p-3.5 border border-orange-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
                         <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
@@ -451,7 +451,7 @@
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage == 'awarded' %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-indigo-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}?from_view=kanban" class="block bg-white rounded-xl p-3.5 border border-indigo-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
                         <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
@@ -478,7 +478,7 @@
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage in ('work_order_issued', 'submitted') %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-purple-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}?from_view=kanban" class="block bg-white rounded-xl p-3.5 border border-purple-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
                         <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
@@ -505,7 +505,7 @@
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage in ('receiving', 'received') %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-teal-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}?from_view=kanban" class="block bg-white rounded-xl p-3.5 border border-teal-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
                         <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
@@ -532,7 +532,7 @@
                 <div class="space-y-3 flex-1 overflow-y-auto">
                     {% for item in items if item.stage == 'closed' %}
                     {% set req = item.req %}
-                    <a href="/requisitions/{{ req.id }}" class="block bg-white rounded-xl p-3.5 border border-emerald-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
+                    <a href="/requisitions/{{ req.id }}?from_view=kanban" class="block bg-white rounded-xl p-3.5 border border-emerald-200/80 hover:border-brand-400 hover:shadow-md transition active:scale-[0.98]">
                         <div class="text-xs font-extrabold text-slate-900 mb-1 truncate">{{ req.title }}</div>
                         <div class="text-[11px] font-medium text-slate-500 mb-2.5 truncate">{{ req.quantity | qty_format }} {{ req.unit or '' }} · {{ req.item_description[:30] }}</div>
                         <div class="text-[10px] text-slate-400 font-medium border-t border-slate-100 pt-2 flex items-center justify-between">
@@ -580,33 +580,44 @@
 </div>
 
 <script>
-function switchView(viewName) {
+function switchView(viewName, updateHistory = true) {
     const tableContainer = document.getElementById('view-container-table');
     const kanbanContainer = document.getElementById('view-container-kanban');
     const btnTable = document.getElementById('btn-view-table');
     const btnKanban = document.getElementById('btn-view-kanban');
+    const filterViewInput = document.getElementById('filter-view-input');
 
-    if (viewName === 'kanban' && kanbanContainer) {
-        tableContainer.classList.add('hidden');
-        kanbanContainer.classList.remove('hidden');
+    const resolved = (viewName === 'kanban' && kanbanContainer) ? 'kanban' : 'table';
+
+    if (resolved === 'kanban') {
+        if (tableContainer) tableContainer.classList.add('hidden');
+        if (kanbanContainer) kanbanContainer.classList.remove('hidden');
 
         if (btnKanban) btnKanban.className = 'min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-xs bg-white text-slate-900';
         if (btnTable) btnTable.className = 'min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
     } else {
         if (kanbanContainer) kanbanContainer.classList.add('hidden');
-        tableContainer.classList.remove('hidden');
+        if (tableContainer) tableContainer.classList.remove('hidden');
 
         if (btnTable) btnTable.className = 'min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shadow-xs bg-white text-slate-900';
         if (btnKanban) btnKanban.className = 'min-h-[36px] px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 text-slate-600 hover:text-slate-900';
     }
+
+    if (filterViewInput) filterViewInput.value = resolved;
+    try { sessionStorage.setItem('wes_requisitions_view', resolved); } catch (_) {}
+
+    if (updateHistory) {
+        const url = new URL(window.location.href);
+        url.searchParams.set('view', resolved);
+        window.history.replaceState({ view: resolved }, '', url.toString());
+    }
 }
 
-// Support initial URL parameter view=kanban if provided
 document.addEventListener('DOMContentLoaded', function() {
     const urlParams = new URLSearchParams(window.location.search);
-    if (urlParams.get('view') === 'kanban') {
-        switchView('kanban');
-    }
+    const serverView = "{{ view or 'table' }}";
+    const initialView = urlParams.get('view') || serverView;
+    switchView(initialView === 'kanban' ? 'kanban' : 'table', false);
 });
 </script>
 {% endblock %}

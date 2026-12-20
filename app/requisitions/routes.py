@@ -85,7 +85,7 @@ async def _save_demand_attachments(
 @router.get("", response_class=HTMLResponse)
 async def list_requisitions(
     request: Request,
-    view: str = "table",
+    view: str | None = None,
     page: int = 1,
     page_size: int = 50,
     sort: str = "created_desc",
@@ -97,6 +97,17 @@ async def list_requisitions(
     from app.main import templates
     from app.decisions.models import Decision
     from sqlalchemy import func
+
+    # Persist table/kanban view preference in session so navigating back returns to the exact view
+    can_use_kanban = bool(user and (user.is_management or user.role == UserRole.ADMIN))
+    if view in ("table", "kanban"):
+        resolved_view = view if (view == "table" or can_use_kanban) else "table"
+        if hasattr(request, "session"):
+            request.session["requisitions_view"] = resolved_view
+    else:
+        saved_view = request.session.get("requisitions_view", "table") if hasattr(request, "session") else "table"
+        resolved_view = saved_view if (saved_view == "kanban" and can_use_kanban) else "table"
+    view = resolved_view
 
     stmt = select(Requisition)
 
@@ -550,10 +561,20 @@ async def create_requisition(
 async def view_requisition(
     request: Request,
     req_id: str,
+    from_view: str | None = None,
     user: UserProfile = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     from app.main import templates
+
+    can_use_kanban = bool(user and (user.is_management or user.role == UserRole.ADMIN))
+    if from_view in ("table", "kanban"):
+        return_view = from_view if (from_view == "table" or can_use_kanban) else "table"
+        if hasattr(request, "session"):
+            request.session["requisitions_view"] = return_view
+    else:
+        saved = request.session.get("requisitions_view", "table") if hasattr(request, "session") else "table"
+        return_view = saved if (saved == "kanban" and can_use_kanban) else "table"
 
     result = await db.execute(select(Requisition).where(Requisition.id == req_id))
     req = result.scalar_one_or_none()
@@ -609,6 +630,7 @@ async def view_requisition(
             "decision": decision,
             "work_orders": work_orders,
             "work_order_by_link": work_order_by_link,
+            "return_view": return_view,
         },
     )
 

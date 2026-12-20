@@ -9,8 +9,13 @@
 {% block content %}
 {% set status_str = (req.status.value if req.status.value is defined else req.status|string)|lower %}
 {% set role_str = (user.role.value if user.role.value is defined else user.role|string)|lower if user else '' %}
-{% set submitted_links = (req.vendor_links | selectattr('status', 'equalto', 'submitted') | list) if req.vendor_links else [] %}
-{% set submitted_count = submitted_links | length %}
+{% set submitted_ns = namespace(count=0) %}
+{% for vl in (req.vendor_links or []) %}
+    {% if vl.status == 'submitted' or vl.quotation %}
+        {% set submitted_ns.count = submitted_ns.count + 1 %}
+    {% endif %}
+{% endfor %}
+{% set submitted_count = submitted_ns.count %}
 {% set has_submitted_quotes = submitted_count > 0 %}
 {% set is_editable = (not has_submitted_quotes) and status_str in ('draft', 'new', 'in_progress') and (user and (user.is_procurement or user.is_management or user.role == 'admin' or req.created_by == user.id)) %}
 
@@ -194,7 +199,7 @@
          ════════════════════════════════════════════════════════════════════════ -->
     <div class="no-print flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
         <div class="flex items-start sm:items-center gap-3 min-w-0">
-            <a href="/requisitions" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-xs shrink-0 mt-0.5 sm:mt-0" title="Back to Requisitions">
+            <a href="/requisitions?view={{ return_view or 'table' }}" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-xs shrink-0 mt-0.5 sm:mt-0" title="Back to Requisitions ({{ 'Kanban Board' if return_view == 'kanban' else 'Table View' }})">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
             </a>
             <div class="min-w-0">
@@ -787,7 +792,7 @@
 
             <!-- SUPPLIERS CONTACTED LIST (RESPONSIVE STACKED CARDS) -->
             {% if not user or role_str != 'qc_receiver' %}
-            {% set any_submitted = req.vendor_links | selectattr('status', 'equalto', 'submitted') | list | length > 0 %}
+            {% set any_submitted = has_submitted_quotes %}
             <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between p-4 border-b border-slate-100 bg-slate-50/70 gap-3">
                     <h2 class="text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-2">
@@ -861,7 +866,8 @@
                             </form>
                             {% endif %}
 
-                            {% if not is_awarded and link.status != 'submitted' %}
+                            {% set link_is_submitted = (link.status == 'submitted' or link.quotation is not none) %}
+                            {% if not is_awarded and not link_is_submitted %}
                             <form method="post" action="/requisitions/{{ req.id }}/resend-link/{{ link.id }}" class="inline">
                                 <button type="submit" class="min-h-[44px] text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 px-3 py-2 rounded-xl border border-amber-200 transition active:scale-95 flex items-center justify-center gap-1.5" title="Resend Quote Link Email">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
@@ -876,7 +882,7 @@
                             </button>
                             {% endif %}
 
-                            {% if link.status == 'submitted' and (user.can_see_quotes or user.has_management_authority) %}
+                            {% if link_is_submitted and (user.can_see_quotes or user.has_management_authority) %}
                             <form method="post" action="/quotations/detail/{{ link.id }}/forward-cc" class="inline">
                                 <button type="submit" class="min-h-[44px] text-xs font-bold text-blue-600 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-xl border border-blue-200 transition active:scale-95 flex items-center justify-center gap-1.5" title="Forward quotation & PDF to management CCs">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
@@ -886,11 +892,11 @@
                             {% endif %}
 
                             <span class="min-h-[32px] inline-flex items-center text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wide
-                                {% if link.status == 'pending' %}bg-amber-100 text-amber-800 border border-amber-200
-                                {% elif link.status == 'submitted' %}bg-emerald-100 text-emerald-800 border border-emerald-200
+                                {% if link_is_submitted %}bg-emerald-100 text-emerald-800 border border-emerald-200
+                                {% elif link.status == 'pending' %}bg-amber-100 text-amber-800 border border-amber-200
                                 {% elif link.status == 'flagged' %}bg-rose-100 text-rose-800 border border-rose-200
                                 {% else %}bg-slate-100 text-slate-700 border border-slate-200{% endif %}">
-                                {% if link.status == 'submitted' %}Quote Received{% elif link.status == 'pending' %}Awaiting Quote{% else %}{{ link.status }}{% endif %}
+                                {% if link_is_submitted %}Quote Received{% elif link.status == 'pending' %}Awaiting Quote{% else %}{{ link.status }}{% endif %}
                             </span>
                         </div>
                     </div>
