@@ -1,144 +1,209 @@
 {% extends "base.html" %}
-{% block title %}Activity Log — WES Supplier Portal{% endblock %}
+{% block title %}Activity Audit Log — WES Supplier Portal{% endblock %}
+{% block nav_side_audit %}text-white bg-slate-800{% endblock %}
 {% block content %}
-<div class="slide-up">
+<div class="slide-up space-y-5">
 
-    <!-- HEADER -->
-    <div class="flex items-center justify-between mb-5">
+    <!-- HEADER (Screen Only) -->
+    <div class="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-            <h1 class="text-xl font-bold text-slate-900">Activity Log</h1>
-            <p class="text-xs text-slate-400 mt-0.5">Full audit trail of all system actions</p>
+            <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Activity Audit Log</h1>
+            <p class="text-xs text-slate-500 mt-0.5">Chronological ledger of all procurement, quotation, approval, and system events.</p>
         </div>
-        <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center shadow-sm">
-            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                    d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-            </svg>
+        <div class="flex items-center gap-2">
+            <span class="font-mono text-xs font-semibold text-slate-600 bg-white border border-slate-200 px-3 py-2 rounded-lg">
+                <span id="audit-visible-count">{{ logs|length if logs else 0 }}</span> event{{ 's' if (logs|length if logs else 0) != 1 else '' }}
+            </span>
+            <button type="button" onclick="window.print()"
+                    class="min-h-[40px] inline-flex items-center justify-center gap-2 bg-white border border-slate-300 text-slate-800 hover:bg-slate-50 px-3.5 py-2 rounded-lg text-xs font-semibold transition active:scale-[0.98]">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                <span>Print A4</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- FILTER TOOLBAR (Screen Only) -->
+    {% if logs %}
+    <div class="no-print bg-white rounded-xl border border-slate-200 p-3.5 flex flex-col sm:flex-row gap-3 items-stretch sm:items-center">
+        <div class="relative flex-1 min-w-[200px]">
+            <svg class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+            <input type="text" id="audit-search" placeholder="Filter by actor, action, reference, entity, or notes..."
+                   oninput="filterAuditTable()"
+                   class="w-full min-h-[40px] pl-9 pr-3 py-2 border border-slate-200 rounded-lg text-xs text-slate-900 bg-slate-50 focus:bg-white">
+        </div>
+        <select id="audit-type-filter" onchange="filterAuditTable()"
+                class="min-h-[40px] px-3 py-2 border border-slate-200 rounded-lg text-xs font-medium text-slate-800 bg-slate-50 focus:bg-white">
+            <option value="all">All Event Types</option>
+            <option value="REQUISITION">Requisitions</option>
+            <option value="QUOTATION">Quotations</option>
+            <option value="WORK_ORDER">Work Orders</option>
+            <option value="DECISION">Decisions / Awards</option>
+            <option value="QC">QC &amp; Receiving</option>
+            <option value="VENDOR">Suppliers</option>
+            <option value="USER">Users &amp; Auth</option>
+        </select>
+    </div>
+    {% endif %}
+
+    <!-- A4 PRINT HEADER (Print Only) -->
+    <div class="print-only-block border-b-2 border-slate-900 pb-3 mb-4">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;">
+            <div>
+                <img src="/static/img/wener-logo.png" alt="WENER" style="height:22px;width:auto;display:block;margin-bottom:4px;">
+                <h1 style="font-size:14pt;font-weight:800;margin:0;text-transform:uppercase;">Wener Trading Company — Activity Audit Log</h1>
+            </div>
+            <div style="font-family:monospace;font-size:9pt;color:#475569;">{{ logs|length if logs else 0 }} Entries</div>
         </div>
     </div>
 
     {% if logs %}
-    <div class="space-y-2">
-        {% for log in logs %}
-        <div class="bg-white rounded-2xl border border-slate-200 px-4 py-3.5 shadow-sm hover:shadow-md transition">
-            <div class="flex items-start gap-3">
-                <!-- Action icon bubble -->
-                <div class="shrink-0 mt-0.5">
-                    {% if 'CREATED' in log.action %}
-                    <div class="w-8 h-8 rounded-full bg-brand-100 flex items-center justify-center">
-                        <svg class="w-3.5 h-3.5 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                    </div>
-                    {% elif 'APPROVED' in log.action %}
-                    <div class="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center">
-                        <svg class="w-3.5 h-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M5 13l4 4L19 7"/></svg>
-                    </div>
-                    {% elif 'REJECTED' in log.action %}
-                    <div class="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center">
-                        <svg class="w-3.5 h-3.5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
-                    </div>
-                    {% elif 'QC' in log.action %}
-                    <div class="w-8 h-8 rounded-full bg-violet-100 flex items-center justify-center">
-                        <svg class="w-3.5 h-3.5 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                    </div>
-                    {% elif 'DELIVERY' in log.action or 'RECEIVED' in log.action %}
-                    <div class="w-8 h-8 rounded-full bg-amber-100 flex items-center justify-center">
-                        <svg class="w-3.5 h-3.5 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
-                    </div>
-                    {% elif 'INVITED' in log.action %}
-                    <div class="w-8 h-8 rounded-full bg-sky-100 flex items-center justify-center">
-                        <svg class="w-3.5 h-3.5 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
-                    </div>
-                    {% else %}
-                    <div class="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center">
-                        <svg class="w-3.5 h-3.5 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    </div>
-                    {% endif %}
-                </div>
-
-                <!-- Content -->
-                <div class="flex-1 min-w-0">
-                    <div class="flex items-start justify-between gap-2 flex-wrap">
-                        <div>
-                            <!-- Action label and Reference Badge -->
-                            <div class="flex items-center gap-2 flex-wrap">
-                                <span class="text-[11px] font-bold uppercase tracking-wider
-                                    {% if 'APPROVED' in log.action %}text-emerald-600
-                                    {% elif 'REJECTED' in log.action %}text-red-600
-                                    {% elif 'QC' in log.action %}text-violet-600
-                                    {% elif 'DELIVERY' in log.action or 'RECEIVED' in log.action %}text-amber-600
-                                    {% elif 'CREATED' in log.action %}text-brand-600
-                                    {% elif 'INVITED' in log.action %}text-sky-600
-                                    {% else %}text-slate-500{% endif %}">
-                                    {{ log.action | replace('_', ' ') }}
-                                </span>
-
+    <!-- AUDIT TABLE CONTAINER -->
+    <div class="a4-sheet overflow-hidden">
+        <!-- DESKTOP & A4 PRINT TABLE -->
+        <div class="hidden md:block print:block overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs" id="audit-log-table">
+                <thead>
+                    <tr class="bg-slate-50 border-b border-slate-300 text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                        <th class="py-3 px-4 w-44 whitespace-nowrap">Timestamp (BST)</th>
+                        <th class="py-3 px-4 w-48">Action</th>
+                        <th class="py-3 px-4 w-64">Entity / Reference</th>
+                        <th class="py-3 px-4 w-52">Actor &amp; Role</th>
+                        <th class="py-3 px-4">Details / Notes</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-200">
+                    {% for log in logs %}
+                    {% set act = log.action or '' %}
+                    {% set badge_cls =
+                        'bg-emerald-50 text-emerald-900 border-emerald-200' if ('APPROVED' in act or 'WINNER' in act or 'COMPLETED' in act) else
+                        ('bg-rose-50 text-rose-900 border-rose-200' if ('REJECTED' in act or 'CANCELLED' in act or 'DELETED' in act) else
+                        ('bg-violet-50 text-violet-900 border-violet-200' if ('QC' in act or 'WORK_ORDER' in act) else
+                        ('bg-amber-50 text-amber-900 border-amber-200' if ('DELIVERY' in act or 'RECEIVED' in act or 'NEGOTIATION' in act) else
+                        ('bg-sky-50 text-sky-900 border-sky-200' if ('INVITED' in act or 'QUOTATION' in act) else
+                        'bg-slate-100 text-slate-800 border-slate-300'))))
+                    %}
+                    <tr class="audit-row print-avoid-break hover:bg-slate-50/80 transition align-top"
+                        data-action="{{ act | upper }}"
+                        data-search="{{ (act ~ ' ' ~ (log.entity_label or '') ~ ' ' ~ (log.entity_id or '') ~ ' ' ~ (log.actor_name or '') ~ ' ' ~ (log.actor_email or '') ~ ' ' ~ (log.notes or '')) | lower }}">
+                        <td class="py-3 px-4 font-mono text-[11px] text-slate-600 whitespace-nowrap">
+                            <div>{{ log.created_at | format_date_bst('%d %b %Y') }}</div>
+                            <div class="text-slate-500">{{ log.created_at | format_time_bst('%I:%M %p') }}</div>
+                        </td>
+                        <td class="py-3 px-4">
+                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase tracking-wide border whitespace-nowrap {{ badge_cls }}">
+                                {{ act | replace('_', ' ') }}
+                            </span>
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="flex flex-wrap items-center gap-1.5">
                                 {% if log.entity_id %}
                                     {% if log.entity_type == 'requisition' %}
-                                    <a href="/requisitions/{{ log.entity_id }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-brand-50 hover:bg-brand-100 text-brand-700 font-mono text-[10px] font-bold border border-brand-200 transition" title="Open Requisition">
-                                        REQ-{{ log.entity_id[:8] | upper }} ↗
+                                    <a href="/requisitions/{{ log.entity_id }}" class="font-mono text-[11px] font-bold text-brand-700 bg-brand-50 hover:bg-brand-100 border border-brand-200 px-1.5 py-0.5 rounded transition">
+                                        REQ-{{ log.entity_id[:8] | upper }}
                                     </a>
                                     {% elif log.entity_type == 'work_order' %}
-                                    <a href="/work-orders/{{ log.entity_id }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-mono text-[10px] font-bold border border-indigo-200 transition" title="Open Work Order">
-                                        WO-{{ log.entity_id[:8] | upper }} ↗
+                                    <a href="/work-orders/{{ log.entity_id }}" class="font-mono text-[11px] font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-1.5 py-0.5 rounded transition">
+                                        WO-{{ log.entity_id[:8] | upper }}
                                     </a>
                                     {% elif log.entity_type in ('requisition_vendor', 'quotation') %}
-                                    <a href="/quotations/detail/{{ log.entity_id }}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-700 font-mono text-[10px] font-bold border border-amber-200 transition" title="Open Quotation">
-                                        Quote Link ↗
-                                    </a>
-                                    <a href="/requisitions?search={{ log.entity_id }}" class="text-[10px] font-mono text-brand-600 hover:underline" title="Search parent requisition in Requisitions list">
-                                        [Find Req]
+                                    <a href="/quotations/detail/{{ log.entity_id }}" class="font-mono text-[11px] font-bold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded transition">
+                                        Quote
                                     </a>
                                     {% endif %}
                                 {% endif %}
+                                {% if log.entity_label %}
+                                <span class="font-semibold text-slate-900 break-words">{{ log.entity_label }}</span>
+                                {% endif %}
                             </div>
-
-                            {% if log.entity_label %}
-                            <p class="text-sm font-semibold text-slate-900 mt-0.5 truncate max-w-sm">{{ log.entity_label }}</p>
-                            {% endif %}
-                        </div>
-
-                        <!-- Timestamp in BST (GMT+6) -->
-                        <div class="text-right shrink-0">
-                            <span class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-500 whitespace-nowrap bg-slate-50 px-2 py-0.5 rounded-md border border-slate-100">
-                                <svg class="w-3 h-3 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                {{ log.created_at | format_datetime_bst('%b %d, %Y at %I:%M %p BST') }}
+                        </td>
+                        <td class="py-3 px-4">
+                            <div class="font-semibold text-slate-900">{{ log.actor_name }}</div>
+                            <div class="text-[11px] text-slate-500 truncate max-w-[190px]">{{ log.actor_email }}</div>
+                            <span class="inline-block mt-1 text-[11px] font-medium px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 capitalize">
+                                {{ log.actor_role | replace('_', ' ') }}
                             </span>
-                        </div>
-                    </div>
+                        </td>
+                        <td class="py-3 px-4 text-slate-700 leading-relaxed max-w-md break-words">
+                            {{ log.notes or '—' }}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
 
-                    <!-- Actor info -->
-                    <div class="flex items-center gap-2 mt-2">
-                        <div class="w-5 h-5 rounded-full bg-slate-200 flex items-center justify-center shrink-0">
-                            <span class="text-[9px] font-bold text-slate-600">{{ log.actor_name[:1] | upper }}</span>
-                        </div>
-                        <span class="text-xs text-slate-600 font-medium">{{ log.actor_name }}</span>
-                        <span class="text-[10px] text-slate-400">{{ log.actor_email }}</span>
-                        <span class="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 uppercase tracking-wide">
-                            {{ log.actor_role | replace('_', ' ') }}
-                        </span>
-                    </div>
-
-                    {% if log.notes %}
-                    <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">{{ log.notes }}</p>
+        <!-- MOBILE COMPACT LIST (Hidden on desktop & print) -->
+        <div class="md:hidden no-print divide-y divide-slate-200">
+            {% for log in logs %}
+            {% set act = log.action or '' %}
+            <div class="audit-row-mobile p-4 space-y-2"
+                 data-action="{{ act | upper }}"
+                 data-search="{{ (act ~ ' ' ~ (log.entity_label or '') ~ ' ' ~ (log.entity_id or '') ~ ' ' ~ (log.actor_name or '') ~ ' ' ~ (log.actor_email or '') ~ ' ' ~ (log.notes or '')) | lower }}">
+                <div class="flex items-start justify-between gap-2">
+                    <span class="text-[11px] font-bold uppercase tracking-wide text-slate-800">{{ act | replace('_', ' ') }}</span>
+                    <span class="font-mono text-[11px] text-slate-500 shrink-0">{{ log.created_at | format_datetime_bst('%d %b · %I:%M %p') }}</span>
+                </div>
+                {% if log.entity_label %}
+                <div class="text-xs font-semibold text-slate-900">{{ log.entity_label }}</div>
+                {% endif %}
+                <div class="flex items-center justify-between text-xs text-slate-600">
+                    <span>{{ log.actor_name }} <span class="text-slate-400">({{ log.actor_role | replace('_', ' ') }})</span></span>
+                    {% if log.entity_id and log.entity_type == 'requisition' %}
+                    <a href="/requisitions/{{ log.entity_id }}" class="font-mono text-[11px] font-bold text-brand-700">REQ-{{ log.entity_id[:8] | upper }}</a>
+                    {% elif log.entity_id and log.entity_type == 'work_order' %}
+                    <a href="/work-orders/{{ log.entity_id }}" class="font-mono text-[11px] font-bold text-indigo-700">WO-{{ log.entity_id[:8] | upper }}</a>
                     {% endif %}
                 </div>
+                {% if log.notes %}
+                <p class="text-xs text-slate-500 leading-relaxed">{{ log.notes }}</p>
+                {% endif %}
             </div>
+            {% endfor %}
         </div>
-        {% endfor %}
     </div>
 
     {% else %}
-    <div class="bg-white rounded-2xl border border-slate-200 p-14 text-center shadow-sm">
-        <div class="w-14 h-14 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-4">
-            <svg class="w-7 h-7 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+    <div class="bg-white rounded-xl border border-slate-200 p-12 text-center">
+        <div class="w-12 h-12 rounded-xl bg-slate-100 border border-slate-200 flex items-center justify-center mx-auto mb-3 text-slate-400">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                     d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
             </svg>
         </div>
-        <p class="text-sm font-semibold text-slate-900 mb-1">No activity yet</p>
-        <p class="text-xs text-slate-400">Actions will appear here as users interact with the system</p>
+        <p class="text-sm font-semibold text-slate-900">No activity recorded yet</p>
+        <p class="text-xs text-slate-500 mt-1">System events appear here automatically as users create, approve, and complete orders.</p>
     </div>
     {% endif %}
 
 </div>
+
+{% block scripts %}
+<script>
+function filterAuditTable() {
+    const q = (document.getElementById('audit-search')?.value || '').trim().toLowerCase();
+    const typeVal = document.getElementById('audit-type-filter')?.value || 'all';
+    let visibleDesktop = 0;
+
+    document.querySelectorAll('.audit-row').forEach(row => {
+        const hay = row.dataset.search || '';
+        const act = row.dataset.action || '';
+        const matchQ = !q || hay.includes(q);
+        const matchT = typeVal === 'all' || act.includes(typeVal);
+        const show = matchQ && matchT;
+        row.style.display = show ? '' : 'none';
+        if (show) visibleDesktop++;
+    });
+
+    document.querySelectorAll('.audit-row-mobile').forEach(row => {
+        const hay = row.dataset.search || '';
+        const act = row.dataset.action || '';
+        const show = (!q || hay.includes(q)) && (typeVal === 'all' || act.includes(typeVal));
+        row.style.display = show ? '' : 'none';
+    });
+
+    const countEl = document.getElementById('audit-visible-count');
+    if (countEl) countEl.textContent = visibleDesktop;
+}
+</script>
+{% endblock %}
 {% endblock %}
