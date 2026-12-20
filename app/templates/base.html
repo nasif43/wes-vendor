@@ -6,49 +6,104 @@
     <title>{% block title %}Wener Supplier Management Platform{% endblock %}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/htmx.org@2.0.4"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
             theme: {
                 extend: {
-                    fontFamily: { sans: ['Inter', 'ui-sans-serif', 'system-ui'] },
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+                        mono: ['"IBM Plex Mono"', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace'],
+                    },
                     colors: {
-                        brand:  { 50:'#eff6ff',100:'#dbeafe',200:'#bfdbfe',300:'#93c5fd',400:'#60a5fa',500:'#3b82f6',600:'#2563eb',700:'#1d4ed8',800:'#1e40af',900:'#1e3a5a' },
-                        navy:   { 800:'#0b1728', 900:'#060e1a' },
-                        accent: { 50:'#f0fdf4',100:'#dcfce7',200:'#bbf7d0',500:'#22c55e',600:'#16a34a',700:'#15803d' },
+                        brand:  { 50:'#eff6ff',100:'#dbeafe',200:'#bfdbfe',300:'#93c5fd',400:'#60a5fa',500:'#2563eb',600:'#1d4ed8',700:'#1e40af',800:'#1e3a8a',900:'#172554' },
+                        navy:   { 800:'#0c1626', 900:'#070e1a' },
+                        surface:{ 50:'#f6f7f9', 100:'#eef1f5' },
+                        accent: { 50:'#ecfdf5',100:'#d1fae5',200:'#a7f3d0',500:'#10b981',600:'#059669',700:'#047857' },
                         warn:   { 50:'#fffbeb',100:'#fef3c7',200:'#fde68a',500:'#f59e0b',600:'#d97706',700:'#b45309' },
-                        danger: { 50:'#fef2f2',100:'#fee2e2',200:'#fecaca',500:'#ef4444',600:'#dc2626',700:'#b91c1c' }
+                        danger: { 50:'#fff1f2',100:'#ffe4e6',200:'#fecdd3',500:'#f43f5e',600:'#e11d48',700:'#be123c' }
                     }
                 }
             }
         }
     </script>
     <style>
+        :root {
+            --wes-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+            --wes-surface: #f6f7f9;
+            --wes-ink: #0f172a;
+            --wes-ink-muted: #475569;
+            --wes-border: #e2e8f0;
+            --wes-accent: #1d4ed8;
+        }
         * { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
-        body { font-family: 'Inter', ui-sans-serif, system-ui; overscroll-behavior: none; }
-        .fade-in  { animation: fadeIn .2s ease-out; }
-        .slide-up { animation: slideUp .25s ease-out; }
-        @keyframes fadeIn  { from{opacity:0;transform:translateY(-6px)} to{opacity:1;transform:translateY(0)} }
-        @keyframes slideUp { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
-        .htmx-indicator { display:none }
-        .htmx-request .htmx-indicator { display:inline-block }
-        /* Custom scrollbar for dark sidebar */
+        ::selection { background: #dbeafe; color: #1e3a8a; }
+        html { scroll-behavior: smooth; color-scheme: light; }
+        body {
+            font-family: 'Plus Jakarta Sans', 'Inter', ui-sans-serif, system-ui, sans-serif;
+            overscroll-behavior: none;
+            caret-color: var(--wes-accent);
+            text-rendering: optimizeLegibility;
+        }
+        h1, h2 { text-wrap: balance; letter-spacing: -0.02em; }
+        table, .tabular-nums, .font-mono { font-variant-numeric: tabular-nums; }
+        a { text-underline-offset: 3px; }
+
+        /* Purposeful exponential ease-out motion */
+        .fade-in  { animation: fadeIn 180ms var(--wes-ease-out) both; }
+        .slide-up { animation: slideUp 210ms var(--wes-ease-out) both; }
+        @keyframes fadeIn  { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        @media (prefers-reduced-motion: reduce) {
+            .fade-in, .slide-up { animation: none !important; }
+            * { transition-duration: 0.01ms !important; }
+        }
+
+        .htmx-indicator { display: none; }
+        .htmx-request .htmx-indicator { display: inline-block; }
+
+        /* Refined scrollbars */
         .sidebar-scroll::-webkit-scrollbar { width: 4px; }
         .sidebar-scroll::-webkit-scrollbar-track { background: transparent; }
-        .sidebar-scroll::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
-        /* Safe area for bottom nav */
+        .sidebar-scroll::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.25); border-radius: 4px; }
+
+        /* Safe area for mobile bottom nav */
         .safe-pb { padding-bottom: calc(4rem + env(safe-area-inset-bottom)); }
         .safe-bottom { padding-bottom: env(safe-area-inset-bottom); }
-        /* Active nav tab */
-        .tab-active .tab-icon { color: #2563eb !important; }
-        .tab-active .tab-label { color: #2563eb !important; font-weight: 600; }
+
+        /* Active mobile nav tab */
+        .tab-active .tab-icon { color: #1d4ed8 !important; }
+        .tab-active .tab-label { color: #1d4ed8 !important; font-weight: 600; }
         .tab-active .tab-pill { background: #eff6ff; border-radius: 12px; }
-        /* Input focus */
-        input:focus, textarea:focus, select:focus { outline: none; ring: 2px solid #3b82f6; }
-        /* Smooth scroll */
-        html { scroll-behavior: smooth; }
+
+        /* Accessible keyboard focus rings (HCI standard) */
+        :focus-visible {
+            outline: 2px solid #1d4ed8;
+            outline-offset: 2px;
+        }
+        input:focus-visible, textarea:focus-visible, select:focus-visible {
+            outline: none;
+            box-shadow: 0 0 0 2px rgba(29, 78, 216, 0.22);
+            border-color: #1d4ed8;
+        }
+
+        /* A4 Print-Friendly Document Sheet Canvas (Screen & Print) */
+        .a4-sheet {
+            background: #ffffff;
+            border: 1px solid #d5dce6;
+            border-radius: 0.875rem;
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+        }
+        @media screen and (min-width: 1024px) {
+            .a4-sheet-framed {
+                max-width: 210mm;
+                margin-left: auto;
+                margin-right: auto;
+            }
+        }
+        .print-only-block { display: none; }
 
         /* Global A4 Print Stylesheet */
         @media print {
@@ -60,11 +115,11 @@
                 height: auto !important;
                 min-height: 0 !important;
                 background: #ffffff !important;
-                color: #000000 !important;
+                color: #0f172a !important;
                 overflow: visible !important;
                 margin: 0 !important;
                 padding: 0 !important;
-                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif !important;
+                font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif !important;
                 font-size: 9pt !important;
                 -webkit-print-color-adjust: exact !important;
                 print-color-adjust: exact !important;
@@ -90,10 +145,21 @@
                 margin: 0 !important;
                 padding: 0 !important;
             }
+            .a4-sheet, .a4-sheet-framed {
+                max-width: 100% !important;
+                width: 100% !important;
+                border: none !important;
+                border-radius: 0 !important;
+                box-shadow: none !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .print-only-block { display: block !important; }
+            .print-avoid-break { break-inside: avoid; page-break-inside: avoid; }
         }
     </style>
 </head>
-<body class="h-full {% block body_class %}bg-slate-100{% endblock %} font-sans text-slate-800 antialiased">
+<body class="h-full {% block body_class %}bg-[#f6f7f9]{% endblock %} font-sans text-slate-800 antialiased">
 
 {% if user is defined and user %}
 <div class="min-h-screen lg:flex bg-slate-50">
@@ -231,9 +297,9 @@
             <!-- RIGHT TOP USER & ACTION WIDGETS -->
             <div class="flex items-center gap-3">
                 {% if not user or user.can_see_quotes or user.is_procurement %}
-                <a href="/quotations/inbox" class="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-xl text-xs font-bold transition shadow-2xs border border-slate-200 hover:border-brand-200 active:scale-95 group" title="View Submitted Quotations Inbox">
-                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                    <svg class="w-4 h-4 text-brand-600 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+                <a href="/quotations/inbox" class="inline-flex items-center gap-2 px-3.5 py-2 bg-slate-50 hover:bg-brand-50 text-slate-700 hover:text-brand-700 rounded-xl text-xs font-bold transition border border-slate-200 hover:border-brand-200 active:scale-95 group" title="View Submitted Quotations Inbox">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                    <svg class="w-4 h-4 text-brand-600 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
                     <span>Quotation Inbox</span>
                 </a>
                 {% endif %}

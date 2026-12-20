@@ -1,45 +1,46 @@
 {% macro render_status_badge(status, size="sm") %}
 {% set val = status.value if (status is defined and status and status.value is defined) else (status|string if (status is defined and status) else 'draft') %}
 {% set clean_val = val.lower().replace('-', '_') %}
+{% set base_cls = "inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wider whitespace-nowrap border" %}
 {% if clean_val == 'draft' %}
-    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide bg-slate-100 text-slate-700 border border-slate-300">
-        Draft
+    <span class="{{ base_cls }} bg-slate-100 text-slate-700 border-slate-300">
+        <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>Draft
     </span>
 {% elif clean_val in ('new', 'rfq', 'tender') %}
-    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide bg-sky-100 text-sky-800 border border-sky-300">
-        RFQ / Tender
+    <span class="{{ base_cls }} bg-sky-50 text-sky-900 border-sky-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-sky-500"></span>RFQ / Tender
     </span>
 {% elif clean_val in ('quotation', 'quotations', 'in_progress') %}
-    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide bg-amber-100 text-amber-800 border border-amber-300">
-        Quotation / In Review
+    <span class="{{ base_cls }} bg-amber-50 text-amber-900 border-amber-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>Quotation / In Review
     </span>
 {% elif clean_val == 'negotiating' %}
-    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide bg-orange-100 text-orange-800 border border-orange-300">
-        Negotiating (v2)
+    <span class="{{ base_cls }} bg-orange-50 text-orange-900 border-orange-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-orange-500"></span>Negotiating (v2)
     </span>
 {% elif clean_val in ('awarded', 'submitted') %}
-    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide bg-indigo-100 text-indigo-800 border border-indigo-300">
-        Awarded
+    <span class="{{ base_cls }} bg-indigo-50 text-indigo-900 border-indigo-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>Awarded
     </span>
 {% elif clean_val in ('work_order_issued', 'issued') %}
-    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide bg-purple-100 text-purple-800 border border-purple-300">
-        WO Issued
+    <span class="{{ base_cls }} bg-violet-50 text-violet-900 border-violet-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-violet-500"></span>WO Issued
     </span>
 {% elif clean_val in ('receiving', 'received') %}
-    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide bg-teal-100 text-teal-800 border border-teal-300">
-        Receiving
+    <span class="{{ base_cls }} bg-teal-50 text-teal-900 border-teal-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>Receiving
     </span>
 {% elif clean_val == 'closed' %}
-    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide bg-emerald-100 text-emerald-800 border border-emerald-300">
-        Closed
+    <span class="{{ base_cls }} bg-emerald-50 text-emerald-900 border-emerald-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>Closed
     </span>
 {% elif clean_val in ('cancelled', 'rejected') %}
-    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide bg-rose-100 text-rose-800 border border-rose-300">
-        Cancelled
+    <span class="{{ base_cls }} bg-rose-50 text-rose-900 border-rose-200">
+        <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>Cancelled
     </span>
 {% else %}
-    <span class="text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-wide bg-slate-100 text-slate-700 border border-slate-300">
-        {{ clean_val | replace('_', ' ') | title }}
+    <span class="{{ base_cls }} bg-slate-100 text-slate-700 border-slate-300">
+        <span class="w-1.5 h-1.5 rounded-full bg-slate-400"></span>{{ clean_val | replace('_', ' ') | title }}
     </span>
 {% endif %}
 {% endmacro %}

@@ -28,6 +28,8 @@ __pycache__/
 uploads/
 generated_cycle_pdfs/
 local_generated_pdfs/
+local_emails/
+local_sms/
 
 # Virtual Environments
 test_venv/
