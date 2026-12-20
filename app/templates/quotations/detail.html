@@ -79,7 +79,7 @@
             <div class="text-right sm:border-l sm:border-slate-200 sm:pl-6">
                 <span class="text-[10px] uppercase font-bold text-slate-400 block tracking-wider">Submission Status</span>
                 <span class="text-xs font-extrabold text-slate-800 uppercase">
-                    {{ link.status }}
+                    {% if link.is_submitted and link.status == 'pending' %}submitted{% else %}{{ link.status }}{% endif %}
                 </span>
             </div>
         </div>

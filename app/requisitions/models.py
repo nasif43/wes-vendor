@@ -122,6 +122,11 @@ class RequisitionVendor(Base):
     shortlisted_items = relationship("ShortlistedItem", back_populates="requisition_vendor", lazy="selectin")
 
     @property
+    def is_submitted(self) -> bool:
+        """Canonical submitted check: true if any Quotation record exists or status reflects submission."""
+        return bool(self.quotations) or self.status in ("submitted", "accepted", "flagged")
+
+    @property
     def quotation(self):
         """Backward-compat: returns the latest quotation (v2 if exists, else v1)."""
         return self.quotations[-1] if self.quotations else None

@@ -672,6 +672,7 @@ async def resend_supplier_link(
             selectinload(RequisitionVendor.vendor),
             selectinload(RequisitionVendor.requisition),
             selectinload(RequisitionVendor.shortlisted_items),
+            selectinload(RequisitionVendor.quotations),
         )
         .where(RequisitionVendor.id == link_id)
     )
@@ -683,7 +684,7 @@ async def resend_supplier_link(
     if not (user.can_see_all_requisitions or link.requisition.created_by == user.id):
         return RedirectResponse(url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303)
         
-    if link.status == 'submitted':
+    if link.is_submitted:
         return RedirectResponse(url=f"/requisitions/{req_id}?error=Supplier+already+submitted", status_code=303)
         
     vendor = link.vendor

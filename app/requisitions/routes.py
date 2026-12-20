@@ -264,7 +264,7 @@ async def list_requisitions(
                 lead_time_days = round(diff, 1)
 
         total_invited = len(req.vendor_links) if req.vendor_links else 0
-        submitted_count = len([l for l in req.vendor_links if l.status == "submitted" or getattr(l, "quotation", None)]) if req.vendor_links else 0
+        submitted_count = len([l for l in req.vendor_links if l.is_submitted]) if req.vendor_links else 0
         pending_count = total_invited - submitted_count
 
         items.append({
@@ -681,7 +681,7 @@ async def cancel_requisition(
     req_ref = req.reference_code if hasattr(req, "reference_code") else ""
     if req.vendor_links:
         for link in req.vendor_links:
-            if link.status == 'pending':
+            if link.status == 'pending' and not link.is_submitted:
                 link.status = 'cancelled'
                 if link.vendor:
                     if link.vendor.contact_email:
@@ -761,7 +761,7 @@ async def reject_requisition(
     req_ref = req.reference_code if hasattr(req, "reference_code") else ""
     if req.vendor_links:
         for link in req.vendor_links:
-            if link.status == 'pending':
+            if link.status == 'pending' and not link.is_submitted:
                 link.status = 'cancelled'
                 if link.vendor:
                     if link.vendor.contact_email:

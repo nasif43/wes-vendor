@@ -251,6 +251,19 @@ async def init_db() -> None:
                 if not col_exists("work_orders", col):
                     await conn.execute(text(f"ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS {col} {defn}"))
 
+            # ── Self-heal desynced requisition_vendors.status rows ───────────────────
+            # Historical bug: POST /quotations/detail/{id}/status allowed resetting a
+            # quoted link back to 'pending' without deleting the quotation row.
+            try:
+                await conn.execute(text("""
+                    UPDATE requisition_vendors
+                    SET status = 'submitted'
+                    WHERE status = 'pending'
+                      AND id IN (SELECT DISTINCT requisition_vendor_id FROM quotations)
+                """))
+            except Exception as e:
+                logger.warning("requisition_vendors status self-heal skipped: %s", e)
+
             # ── Indexes — CREATE INDEX IF NOT EXISTS (idempotent, one-time cost) ─────
             for idx_sql in [
                 "CREATE INDEX IF NOT EXISTS idx_requisitions_created_by ON requisitions(created_by)",
@@ -406,3 +419,14 @@ async def init_db() -> None:
             ]:
                 if not col_exists("work_orders", col):
                     await conn.execute(text(f"ALTER TABLE work_orders ADD COLUMN {col} {defn}"))
+
+            # ── Self-heal desynced requisition_vendors.status rows (SQLite) ──────────
+            try:
+                await conn.execute(text("""
+                    UPDATE requisition_vendors
+                    SET status = 'submitted'
+                    WHERE status = 'pending'
+                      AND id IN (SELECT DISTINCT requisition_vendor_id FROM quotations)
+                """))
+            except Exception as e:
+                logger.warning("requisition_vendors SQLite status self-heal skipped: %s", e)

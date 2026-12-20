@@ -116,7 +116,11 @@ async def update_quotation_status(
     from sqlalchemy.orm import selectinload
     result = await db.execute(
         select(RequisitionVendor)
-        .options(selectinload(RequisitionVendor.requisition))
+        .options(
+            selectinload(RequisitionVendor.requisition),
+            selectinload(RequisitionVendor.vendor),
+            selectinload(RequisitionVendor.quotations),
+        )
         .where(RequisitionVendor.id == requisition_vendor_id)
     )
     link = result.scalar_one_or_none()
@@ -124,6 +128,19 @@ async def update_quotation_status(
         if not (user.can_see_all_requisitions or (link.requisition and link.requisition.created_by == user.id)):
             await db.commit()
             return RedirectResponse(url="/requisitions?error=Permission+denied", status_code=303)
+        # Prevent state corruption: never downgrade a link with an existing quotation back to 'pending'
+        if clean_status == "pending" and link.quotations:
+            await db.commit()
+            return RedirectResponse(
+                url=f"/quotations/detail/{requisition_vendor_id}?error=Cannot+reset+a+submitted+quotation+back+to+pending",
+                status_code=303,
+            )
+        if clean_status in ("submitted", "accepted", "flagged") and not link.quotations:
+            await db.commit()
+            return RedirectResponse(
+                url=f"/quotations/detail/{requisition_vendor_id}?error=Cannot+update+status+before+supplier+submits+a+quotation",
+                status_code=303,
+            )
         old_status = link.status
         link.status = clean_status
         from app.audit.service import log_action

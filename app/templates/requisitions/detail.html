@@ -11,7 +11,7 @@
 {% set role_str = (user.role.value if user.role.value is defined else user.role|string)|lower if user else '' %}
 {% set submitted_ns = namespace(count=0) %}
 {% for vl in (req.vendor_links or []) %}
-    {% if vl.status == 'submitted' or vl.quotation %}
+    {% if vl.is_submitted %}
         {% set submitted_ns.count = submitted_ns.count + 1 %}
     {% endif %}
 {% endfor %}
@@ -866,7 +866,7 @@
                             </form>
                             {% endif %}
 
-                            {% set link_is_submitted = (link.status == 'submitted' or link.quotation is not none) %}
+                            {% set link_is_submitted = link.is_submitted %}
                             {% if not is_awarded and not link_is_submitted %}
                             <form method="post" action="/requisitions/{{ req.id }}/resend-link/{{ link.id }}" class="inline">
                                 <button type="submit" class="min-h-[44px] text-xs font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 px-3 py-2 rounded-xl border border-amber-200 transition active:scale-95 flex items-center justify-center gap-1.5" title="Resend Quote Link Email">
