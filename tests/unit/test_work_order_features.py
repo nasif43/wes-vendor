@@ -560,7 +560,8 @@ def test_granular_menu_permissions_and_operations_manager_customization():
 def test_users_and_permissions_page_ui_elements():
     """Verify Users & Permissions page template renders cards, italic roles, card actions, and permission checkboxes."""
     from pathlib import Path
-    template_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/users/list.html")
+    templates_root = Path(__file__).resolve().parents[2] / "app" / "templates"
+    template_path = templates_root / "users" / "list.html"
     assert template_path.exists()
     content = template_path.read_text(encoding="utf-8")
 
@@ -586,8 +587,9 @@ def test_users_and_permissions_page_ui_elements():
 def test_excel_spreadsheet_requisition_canvas_layout():
     """Verify requisition create and edit templates feature wide MS Excel aspect ratio and spreadsheet table UX."""
     from pathlib import Path
-    create_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/requisitions/create.html")
-    edit_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/requisitions/edit.html")
+    templates_root = Path(__file__).resolve().parents[2] / "app" / "templates"
+    create_path = templates_root / "requisitions" / "create.html"
+    edit_path = templates_root / "requisitions" / "edit.html"
 
     for path in (create_path, edit_path):
         assert path.exists()
@@ -609,8 +611,9 @@ def test_excel_spreadsheet_requisition_canvas_layout():
 def test_unified_quotation_comparison_table_and_no_review_status():
     """Verify comparison page unifies matrix, shortlist, and vendor details into one table with toggle and no review status."""
     from pathlib import Path
-    compare_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/quotations/compare.html")
-    detail_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/quotations/detail.html")
+    templates_root = Path(__file__).resolve().parents[2] / "app" / "templates"
+    compare_path = templates_root / "quotations" / "compare.html"
+    detail_path = templates_root / "quotations" / "detail.html"
 
     assert compare_path.exists()
     compare_content = compare_path.read_text(encoding="utf-8")
@@ -718,9 +721,10 @@ async def test_delete_user_reassigns_foreign_keys_safely(async_db):
 def test_requisition_tabular_view_and_inline_editable_cells_and_a4_printing():
     """Verify requisition detail view features Excel tabular view, toggleable editable cells, and A4 print layout."""
     from pathlib import Path
-    detail_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/requisitions/detail.html")
-    list_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/requisitions/list.html")
-    compare_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/quotations/compare.html")
+    templates_root = Path(__file__).resolve().parents[2] / "app" / "templates"
+    detail_path = templates_root / "requisitions" / "detail.html"
+    list_path = templates_root / "requisitions" / "list.html"
+    compare_path = templates_root / "quotations" / "compare.html"
 
     assert detail_path.exists()
     detail_content = detail_path.read_text(encoding="utf-8")
@@ -761,7 +765,7 @@ def test_requisition_tabular_view_and_inline_editable_cells_and_a4_printing():
 def test_navbar_quotation_inbox_and_print_layout_rules():
     """Verify Quotation Inbox is present in desktop & mobile navigation, and global A4 print rules prevent half-page squishing."""
     from pathlib import Path
-    base_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/base.html")
+    base_path = Path(__file__).resolve().parents[2] / "app" / "templates" / "base.html"
     assert base_path.exists()
     content = base_path.read_text(encoding="utf-8")
 
@@ -781,8 +785,9 @@ def test_navbar_quotation_inbox_and_print_layout_rules():
 def test_executive_compare_quotations_hero_and_worksheet_lock_ui():
     """Verify Requisition detail features a single non-redundant corporate compare action, and locked state when quotes exist."""
     from pathlib import Path
-    detail_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/requisitions/detail.html")
-    compare_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/quotations/compare.html")
+    templates_root = Path(__file__).resolve().parents[2] / "app" / "templates"
+    detail_path = templates_root / "requisitions" / "detail.html"
+    compare_path = templates_root / "quotations" / "compare.html"
     assert detail_path.exists()
     assert compare_path.exists()
     content = detail_path.read_text(encoding="utf-8")
@@ -871,7 +876,8 @@ async def test_requisition_edit_backend_locks_when_quotes_submitted(async_db):
 def test_system_settings_high_contrast_and_no_provision_jargon():
     """Verify system settings is clean, legible, high-contrast light theme and tech buzzwords like 'provision' are purged."""
     from pathlib import Path
-    settings_path = Path("/home/muhts/dev/Codes/wes-vendor/app/templates/settings/index.html")
+    templates_root = Path(__file__).resolve().parents[2] / "app" / "templates"
+    settings_path = templates_root / "settings" / "index.html"
     assert settings_path.exists()
     settings_content = settings_path.read_text(encoding="utf-8")
 
@@ -886,7 +892,7 @@ def test_system_settings_high_contrast_and_no_provision_jargon():
     assert "text-white tracking-tight" not in settings_content
 
     # Check that 'provision' is absent from all templates
-    templates_dir = Path("/home/muhts/dev/Codes/wes-vendor/app/templates")
+    templates_dir = templates_root
     for html_file in templates_dir.rglob("*.html"):
         content = html_file.read_text(encoding="utf-8").lower()
         assert "provision" not in content, f"Found 'provision' in {html_file}"

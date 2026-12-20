@@ -28,6 +28,10 @@ class SystemSettings(Base):
     def cc_emails_key() -> str:
         return "cc_emails"
 
+    @staticmethod
+    def cc_phones_key() -> str:
+        return "cc_phones"
+
     def get_list(self) -> list[str]:
         """Deserialize the JSON value into a list of strings."""
         try:

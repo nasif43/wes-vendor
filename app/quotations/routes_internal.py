@@ -260,6 +260,22 @@ async def forward_quotation_to_cc(
         }]
 
     sent = await send_batch([payload])
+    try:
+        from app.sms.rml import build_forward_quote_cc_sms, send_sms_batch
+        base_url = str(request.base_url).rstrip("/")
+        quote_pdf_url = f"{base_url}/vendor-quote/{link.unique_link_token}/quote.pdf"
+        fwd_sms = await build_forward_quote_cc_sms(
+            vendor_name=vendor_name,
+            requisition_title=req_title,
+            compare_url=compare_url,
+            view_url=view_url,
+            quote_pdf_url=quote_pdf_url,
+            requisition_ref=req_ref,
+        )
+        if fwd_sms:
+            await send_sms_batch(fwd_sms)
+    except Exception:
+        pass
     if not sent:
         await db.commit()
         return RedirectResponse(

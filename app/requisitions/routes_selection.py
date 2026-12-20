@@ -131,11 +131,20 @@ async def send_requisition(
     await db.flush()
 
     email_params = []
+    sms_params = []
     emailed_links = []
+    base_url = str(request.base_url).rstrip("/")
+    from app.sms.rml import build_vendor_invitation_sms, send_sms_batch
     for link in links:
         vendor = vendors_map.get(link.vendor_id)
-        if vendor and vendor.contact_email:
-            quote_url = f"{str(request.base_url).rstrip('/')}/vendor-quote/{link.unique_link_token}"
+        if not vendor:
+            continue
+        req_ref = req.reference_code if hasattr(req, "reference_code") else f"REQ-{req.id[:8].upper()}"
+        short_quote_url = f"{base_url}/q/{link.unique_link_token}"
+        rfq_pdf_url = f"{base_url}/vendor-quote/{link.unique_link_token}/rfq.pdf"
+
+        if vendor.contact_email:
+            quote_url = f"{base_url}/vendor-quote/{link.unique_link_token}"
             from app.reports.pdf_service import generate_rfq_pdf
             import os
             from app.config import get_settings
@@ -153,7 +162,6 @@ async def send_requisition(
                 with open(pdf_path, "wb") as f:
                     f.write(pdf_bytes)
 
-            req_ref = req.reference_code if hasattr(req, "reference_code") else f"REQ-{req.id[:8].upper()}"
             email_params.append(
                 await build_vendor_invitation(
                     to=vendor.contact_email,
@@ -169,6 +177,21 @@ async def send_requisition(
             )
             emailed_links.append(link)
 
+        # Build companion SMS (primary supplier phone + CC phones)
+        sms_params.extend(
+            await build_vendor_invitation_sms(
+                to_phone=vendor.phone,
+                vendor_name=vendor.contact_person or vendor.company_name,
+                requisition_title=req.title,
+                quote_url=short_quote_url,
+                rfq_pdf_url=rfq_pdf_url,
+                company_name=vendor.company_name,
+                contact_person=vendor.contact_person,
+                requisition_ref=req_ref,
+                for_user=user or req.creator,
+            )
+        )
+
     # Links without a supplier email were created but could not be delivered.
     email_sent = not links
     if email_params:
@@ -177,6 +200,12 @@ async def send_requisition(
             sent_at = datetime.now(UTC)
             for emailed_link in emailed_links:
                 emailed_link.link_sent_at = sent_at
+    if sms_params:
+        try:
+            await send_sms_batch(sms_params)
+        except Exception as _sms_err:
+            import logging
+            logging.getLogger(__name__).warning("Failed to send invitation SMS batch: %s", _sms_err)
 
     if req.status == RequisitionStatus.DRAFT:
         from app.requisitions.service import transition_requisition_status
@@ -451,15 +480,23 @@ async def start_negotiation(
 
     await db.flush()
 
-    # Send v2 invitation emails
+    # Send v2 invitation emails & companion SMS
     negotiation_email_sent = False
     try:
+        from app.sms.rml import build_negotiation_invitation_sms, send_sms_batch
+        base_url = str(request.base_url).rstrip("/")
         email_params = []
+        sms_params = []
         email_links = []
         for v2_lnk in v2_links:
             vendor = v2_lnk.vendor
-            if vendor and vendor.contact_email:
-                quote_url = f"{str(request.base_url).rstrip('/')}/vendor-quote/{v2_lnk.unique_link_token}"
+            if not vendor:
+                continue
+            req_ref = req.reference_code if hasattr(req, "reference_code") else f"REQ-{req.id[:8].upper()}"
+            short_quote_url = f"{base_url}/q/{v2_lnk.unique_link_token}"
+            rfq_pdf_url = f"{base_url}/vendor-quote/{v2_lnk.unique_link_token}/rfq.pdf"
+            if vendor.contact_email:
+                quote_url = f"{base_url}/vendor-quote/{v2_lnk.unique_link_token}"
                 
                 # Build items specifically for this supplier's v2 negotiation
                 shortlisted = []
@@ -498,7 +535,6 @@ async def start_negotiation(
                         f.write(pdf_bytes)
 
                 
-                req_ref = req.reference_code if hasattr(req, "reference_code") else f"REQ-{req.id[:8].upper()}"
                 email_params.append(
                     await build_negotiation_invitation(
                         to=vendor.contact_email,
@@ -513,15 +549,30 @@ async def start_negotiation(
                     )
                 )
                 email_links.append(v2_lnk)
+            sms_params.extend(
+                await build_negotiation_invitation_sms(
+                    to_phone=vendor.phone,
+                    supplier_name=vendor.contact_person or vendor.company_name,
+                    requisition_title=req.title,
+                    quote_url=short_quote_url,
+                    rfq_pdf_url=rfq_pdf_url,
+                    company_name=vendor.company_name,
+                    contact_person=vendor.contact_person,
+                    requisition_ref=req_ref,
+                    for_user=req.creator or user,
+                )
+            )
         if email_params:
             negotiation_email_sent = await send_batch(email_params)
             if negotiation_email_sent:
                 sent_at = datetime.now(UTC)
                 for emailed_link in email_links:
                     emailed_link.link_sent_at = sent_at
+        if sms_params:
+            await send_sms_batch(sms_params)
     except Exception as e:
         import logging as _logging
-        _logging.getLogger(__name__).exception("Failed to send v2 negotiation emails: %s", e)
+        _logging.getLogger(__name__).exception("Failed to send v2 negotiation emails/SMS: %s", e)
 
     # Transition to NEGOTIATING status
     from app.requisitions.service import transition_requisition_status, InvalidStateTransitionError
@@ -563,6 +614,18 @@ async def start_negotiation(
             )
             if proc_param:
                 await send_batch([proc_param])
+            from app.sms.rml import build_negotiation_procurement_sms, send_sms_batch
+            proc_sms = await build_negotiation_procurement_sms(
+                to_phone=getattr(creator, "phone", None),
+                procurement_officer_name=creator.full_name or creator.username,
+                requisition_title=req.title,
+                requisition_ref=req.reference_code,
+                contacted_suppliers=contacted_supplier_names,
+                requisition_url=req_url,
+                officer_user=creator,
+            )
+            if proc_sms:
+                await send_sms_batch(proc_sms)
         except Exception as _e:
             logger.warning("Failed to notify procurement officer of negotiation: %s", _e)
 
@@ -706,6 +769,45 @@ async def resend_supplier_link(
     if email_params:
         try:
             email_sent = await send_batch(email_params)
+            try:
+                from app.sms.rml import (
+                    build_negotiation_invitation_sms,
+                    build_vendor_invitation_sms,
+                    send_sms_batch,
+                )
+                base_url = str(request.base_url).rstrip("/")
+                short_quote_url = f"{base_url}/q/{link.unique_link_token}"
+                rfq_pdf_url = f"{base_url}/vendor-quote/{link.unique_link_token}/rfq.pdf"
+                req_ref = req.reference_code if hasattr(req, "reference_code") else f"REQ-{req.id[:8].upper()}"
+                if link.shortlisted_items and link.negotiation_version == 2:
+                    resend_sms = await build_negotiation_invitation_sms(
+                        to_phone=vendor.phone,
+                        supplier_name=vendor.contact_person or vendor.company_name,
+                        requisition_title=req.title,
+                        quote_url=short_quote_url,
+                        rfq_pdf_url=rfq_pdf_url,
+                        company_name=vendor.company_name,
+                        contact_person=vendor.contact_person,
+                        requisition_ref=req_ref,
+                        for_user=user or req.creator,
+                    )
+                else:
+                    resend_sms = await build_vendor_invitation_sms(
+                        to_phone=vendor.phone,
+                        vendor_name=vendor.contact_person or vendor.company_name,
+                        requisition_title=req.title,
+                        quote_url=short_quote_url,
+                        rfq_pdf_url=rfq_pdf_url,
+                        company_name=vendor.company_name,
+                        contact_person=vendor.contact_person,
+                        requisition_ref=req_ref,
+                        for_user=user or req.creator,
+                    )
+                if resend_sms:
+                    await send_sms_batch(resend_sms)
+            except Exception as _sms_err:
+                import logging
+                logging.getLogger(__name__).warning("Failed to resend SMS: %s", _sms_err)
             if not email_sent:
                 return RedirectResponse(
                     url=f"/requisitions/{req_id}?error=Failed+to+send+email",
@@ -713,7 +815,7 @@ async def resend_supplier_link(
                 )
             link.link_sent_at = datetime.now(UTC)
             await db.commit()
-            return RedirectResponse(url=f"/requisitions/{req_id}?success=Email+sent+to+{vendor.company_name}", status_code=303)
+            return RedirectResponse(url=f"/requisitions/{req_id}?success=Email+and+SMS+sent+to+{vendor.company_name}", status_code=303)
         except Exception as e:
             import logging
             logging.getLogger(__name__).error("Failed to resend email: %s", e)
@@ -878,6 +980,19 @@ async def forward_all_quotes_to_cc(
         payload["attachments"] = attachments
 
     sent = await send_batch([payload])
+    try:
+        from app.sms.rml import build_forward_all_quotes_cc_sms, send_sms_batch
+        fwd_all_sms = await build_forward_all_quotes_cc_sms(
+            requisition_title=req.title,
+            quote_count=len(submitted_links),
+            vendor_names=forwarded_vendors,
+            compare_url=compare_url,
+            requisition_ref=req_ref,
+        )
+        if fwd_all_sms:
+            await send_sms_batch(fwd_all_sms)
+    except Exception:
+        pass
     if not sent:
         await db.commit()
         return RedirectResponse(

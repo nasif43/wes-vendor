@@ -318,41 +318,75 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
         return None
 
 
-async def send_work_order_email(work_order, pdf_bytes: bytes) -> bool:
-    """Send the work order PDF to the winning supplier + management CC."""
+async def send_work_order_email(
+    work_order,
+    pdf_bytes: bytes,
+    pdf_url: str | None = None,
+) -> bool:
+    """Send the work order PDF to the winning supplier + management CC (email + companion SMS)."""
     try:
         from app.email.resend import resolve_cc_emails, _apply_cc, send_batch, settings
+        from app.sms.rml import build_work_order_sms, send_sms_batch
         vendor = work_order.vendor
         req = work_order.requisition
-        if not vendor or not vendor.contact_email:
+        if not vendor:
             return False
 
         creator = req.creator if (req and hasattr(req, "creator")) else None
         cc = await resolve_cc_emails(for_user=creator)
         supplier_name = vendor.company_name
         req_title = req.title if req else "N/A"
+        req_ref = req.reference_code if (req and hasattr(req, "reference_code")) else ""
+        wo_ref = work_order.id[:8].upper()
 
-        html = f"""
-        <h2>Work Order Issued</h2>
-        <p>Dear {supplier_name},</p>
-        <p>Please find attached the official Work Order / Purchase Order for
-        <strong>{req_title}</strong>.</p>
-        <p>Kindly proceed with the delivery of the requested items as per the agreed specifications.</p>
-        <p>Work Order Reference: <strong>{work_order.id[:8].upper()}</strong></p>
-        """
+        email_sent = False
+        if vendor.contact_email:
+            html = f"""
+            <h2>Work Order Issued</h2>
+            <p>Dear {supplier_name},</p>
+            <p>Please find attached the official Work Order / Purchase Order for
+            <strong>{req_title}</strong>.</p>
+            <p>Kindly proceed with the delivery of the requested items as per the agreed specifications.</p>
+            <p>Work Order Reference: <strong>{wo_ref}</strong></p>
+            """
 
-        payload = _apply_cc({
-            "from": f"Wener Supplier Management <{settings.mail_from}>",
-            "to": [vendor.contact_email],
-            "subject": f"Work Order: {req_title}",
-            "html": html,
-            "attachments": [{
-                "filename": f"WorkOrder_{work_order.id[:8].upper()}.pdf",
-                "content": list(pdf_bytes),
-            }],
-        }, cc)
+            payload = _apply_cc({
+                "from": f"Wener Supplier Management <{settings.mail_from}>",
+                "to": [vendor.contact_email],
+                "subject": f"Work Order: {req_title}",
+                "html": html,
+                "attachments": [{
+                    "filename": f"WorkOrder_{wo_ref}.pdf",
+                    "content": list(pdf_bytes),
+                }],
+            }, cc)
 
-        return await send_batch([payload])
+            email_sent = await send_batch([payload])
+
+        # Companion SMS with direct Work Order PDF link
+        try:
+            resolved_pdf_url = pdf_url
+            if not resolved_pdf_url and getattr(work_order, "pdf_url", None):
+                base = (settings.app_url or "").rstrip("/")
+                raw_url = work_order.pdf_url
+                resolved_pdf_url = raw_url if raw_url.startswith("http") else f"{base}{raw_url}"
+            sms_payloads = await build_work_order_sms(
+                to_phone=vendor.phone,
+                supplier_name=supplier_name,
+                requisition_title=req_title,
+                work_order_ref=wo_ref,
+                pdf_url=resolved_pdf_url,
+                company_name=vendor.company_name,
+                contact_person=vendor.contact_person,
+                requisition_ref=req_ref,
+                for_user=creator,
+            )
+            if sms_payloads:
+                await send_sms_batch(sms_payloads)
+        except Exception as _sms_exc:
+            logger.warning("Work order SMS dispatch failed: %s", _sms_exc)
+
+        return email_sent
     except Exception as exc:
         logger.exception("send_work_order_email failed: %s", exc)
         return False

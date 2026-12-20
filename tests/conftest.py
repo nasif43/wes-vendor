@@ -1,8 +1,12 @@
+import os
 import sys
 from pathlib import Path
 
 import pytest
 import pytest_asyncio
+
+# Never send live SMS during automated test runs (even if local .env enables SMS)
+os.environ["SMS_ENABLED"] = "false"
 
 # Add project root to path
 sys.path.insert(0, str(Path(__file__).parent.parent))

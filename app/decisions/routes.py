@@ -107,10 +107,13 @@ async def create_decision(
             except Exception:
                 pass
 
-    # Send decision notification emails to all vendors
+    # Send decision notification emails & companion SMS to all vendors
     try:
         from app.email.resend import build_decision_notification, send_batch
+        from app.sms.rml import build_decision_notification_sms, send_sms_batch
         email_params = []
+        sms_params = []
+        req_ref = req.reference_code if (req and hasattr(req, "reference_code")) else ""
         result = await db.execute(
             select(RequisitionVendor).where(RequisitionVendor.requisition_id == req_id)
         )
@@ -118,22 +121,40 @@ async def create_decision(
 
         for vl in vendor_links:
             vendor = vl.vendor
-            if vendor and vendor.contact_email:
+            if vendor:
                 is_winner = vl.vendor_id == vendor_id
-                param = await build_decision_notification(
-                    to=vendor.contact_email,
-                    vendor_name=vendor.contact_person or vendor.company_name,
-                    requisition_title=req.title if req else "",
-                    approved=True if is_winner else False,
-                    for_user=req.creator if req else None,
+                if vendor.contact_email:
+                    param = await build_decision_notification(
+                        to=vendor.contact_email,
+                        vendor_name=vendor.contact_person or vendor.company_name,
+                        requisition_title=req.title if req else "",
+                        approved=True if is_winner else False,
+                        company_name=vendor.company_name,
+                        contact_person=vendor.contact_person,
+                        requisition_ref=req_ref,
+                        for_user=req.creator if req else None,
+                    )
+                    if param:
+                        email_params.append(param)
+                sms_params.extend(
+                    await build_decision_notification_sms(
+                        to_phone=vendor.phone,
+                        vendor_name=vendor.contact_person or vendor.company_name,
+                        requisition_title=req.title if req else "",
+                        approved=True if is_winner else False,
+                        company_name=vendor.company_name,
+                        contact_person=vendor.contact_person,
+                        requisition_ref=req_ref,
+                        for_user=req.creator if req else None,
+                    )
                 )
-                if param:
-                    email_params.append(param)
 
         if email_params:
             await send_batch(email_params)
+        if sms_params:
+            await send_sms_batch(sms_params)
     except Exception:
-        logger.exception("Failed to send winner notification emails for req %s", req_id)
+        logger.exception("Failed to send winner notification emails/SMS for req %s", req_id)
 
     await db.commit()
     return RedirectResponse(
@@ -213,10 +234,13 @@ async def approve_decision(
         except InvalidStateTransitionError as e:
             logger.warning("State transition failed on approve: %s", e)
 
-    # Send vendor notification emails
+    # Send vendor notification emails & companion SMS
     try:
         from app.email.resend import build_decision_notification, send_batch
+        from app.sms.rml import build_decision_notification_sms, send_sms_batch
         email_params = []
+        sms_params = []
+        req_ref = req.reference_code if (req and hasattr(req, "reference_code")) else ""
         result = await db.execute(
             select(RequisitionVendor).where(
                 RequisitionVendor.requisition_id == decision.requisition_id
@@ -225,21 +249,39 @@ async def approve_decision(
         vendor_links = result.scalars().all()
         for vl in vendor_links:
             vendor = vl.vendor
-            if vendor and vendor.contact_email:
+            if vendor:
                 is_winner = vl.vendor_id == decision.winning_vendor_id
-                param = await build_decision_notification(
-                    to=vendor.contact_email,
-                    vendor_name=vendor.contact_person or vendor.company_name,
-                    requisition_title=req.title if req else "",
-                    approved=is_approved and is_winner,
-                    for_user=req.creator if req else None,
+                if vendor.contact_email:
+                    param = await build_decision_notification(
+                        to=vendor.contact_email,
+                        vendor_name=vendor.contact_person or vendor.company_name,
+                        requisition_title=req.title if req else "",
+                        approved=is_approved and is_winner,
+                        company_name=vendor.company_name,
+                        contact_person=vendor.contact_person,
+                        requisition_ref=req_ref,
+                        for_user=req.creator if req else None,
+                    )
+                    if param:
+                        email_params.append(param)
+                sms_params.extend(
+                    await build_decision_notification_sms(
+                        to_phone=vendor.phone,
+                        vendor_name=vendor.contact_person or vendor.company_name,
+                        requisition_title=req.title if req else "",
+                        approved=is_approved and is_winner,
+                        company_name=vendor.company_name,
+                        contact_person=vendor.contact_person,
+                        requisition_ref=req_ref,
+                        for_user=req.creator if req else None,
+                    )
                 )
-                if param:
-                    email_params.append(param)
         if email_params:
             await send_batch(email_params)
+        if sms_params:
+            await send_sms_batch(sms_params)
     except Exception:
-        logger.exception("Failed to send approval notification emails")
+        logger.exception("Failed to send approval notification emails/SMS")
 
     await db.commit()
     return RedirectResponse(
@@ -339,6 +381,28 @@ async def approve_work_order(
                     }],
                 }, cc)
                 await send_batch([payload])
+            if decision.winning_vendor:
+                try:
+                    from app.sms.rml import build_work_order_sms, send_sms_batch
+                    from app.config import get_settings
+                    cfg = get_settings()
+                    base = (cfg.app_url or "").rstrip("/")
+                    wo_pdf_link = f"{base}{decision.work_order_url}" if (decision.work_order_url and base) else decision.work_order_url
+                    wo_sms = await build_work_order_sms(
+                        to_phone=decision.winning_vendor.phone,
+                        supplier_name=decision.winning_vendor.company_name,
+                        requisition_title=decision.requisition.title if decision.requisition else "",
+                        work_order_ref=decision.id[:8].upper(),
+                        pdf_url=wo_pdf_link,
+                        company_name=decision.winning_vendor.company_name,
+                        contact_person=decision.winning_vendor.contact_person,
+                        requisition_ref=decision.requisition.reference_code if decision.requisition else "",
+                        for_user=decision.requisition.creator if decision.requisition else None,
+                    )
+                    if wo_sms:
+                        await send_sms_batch(wo_sms)
+                except Exception:
+                    logger.warning("Failed to send legacy work order SMS for decision %s", decision_id)
     except Exception:
         logger.exception("Failed to generate/send legacy work order PDF for decision %s", decision_id)
 

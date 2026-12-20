@@ -127,6 +127,7 @@ async def init_db() -> None:
                 ("can_access_settings", "BOOLEAN DEFAULT FALSE"),
                 ("username", "VARCHAR(100)"),
                 ("password_hash", "VARCHAR(255)"),
+                ("phone", "VARCHAR(50)"),
             ]:
                 if not col_exists("user_profiles", col):
                     await conn.execute(text(f"ALTER TABLE user_profiles ADD COLUMN IF NOT EXISTS {col} {defn}"))
@@ -298,6 +299,7 @@ async def init_db() -> None:
                 ("can_access_audit", "BOOLEAN DEFAULT 0"), ("can_access_users", "BOOLEAN DEFAULT 0"),
                 ("can_access_settings", "BOOLEAN DEFAULT 0"),
                 ("username", "VARCHAR(100)"), ("password_hash", "VARCHAR(255)"),
+                ("phone", "VARCHAR(50)"),
             ]:
                 if not col_exists("user_profiles", col):
                     await conn.execute(text(f"ALTER TABLE user_profiles ADD COLUMN {col} {defn}"))

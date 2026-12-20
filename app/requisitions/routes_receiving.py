@@ -367,6 +367,27 @@ async def receive_requisition_submit(
                     await send_batch([payload])
                 except Exception:
                     logger.exception("Failed to email accepted challan PDF")
+                # Companion SMS to management CC phones
+                try:
+                    from app.sms.rml import build_challan_sms, send_sms_batch
+                    base_url = str(request.base_url).rstrip("/")
+                    challan_pdf_full_url = (
+                        invoice_pdf_url
+                        if invoice_pdf_url.startswith("http")
+                        else f"{base_url}{invoice_pdf_url}"
+                    )
+                    challan_sms = await build_challan_sms(
+                        supplier_name=winner_name,
+                        requisition_title=req.title,
+                        challan_number=final_challan_number,
+                        grand_total=grand_total,
+                        pdf_url=challan_pdf_full_url,
+                        requisition_ref=req.reference_code if hasattr(req, "reference_code") else "",
+                    )
+                    if challan_sms:
+                        await send_sms_batch(challan_sms)
+                except Exception:
+                    logger.warning("Failed to send accepted challan SMS")
     except Exception:
         logger.exception("Failed to generate accepted challan PDF for req %s", req_id)
 

@@ -1,7 +1,7 @@
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -346,10 +346,18 @@ async def submit_quotation(
 
 
 
-    # Send notification emails
+    # Send notification emails & companion SMS
     try:
         from app.email.resend import build_submission_notification, build_submission_confirmation, send_batch
+        from app.sms.rml import (
+            build_submission_confirmation_sms,
+            build_submission_notification_sms,
+            send_sms_batch,
+        )
         email_params = []
+        sms_params = []
+        base_url = str(request.base_url).rstrip("/")
+        quote_pdf_url = f"{base_url}/vendor-quote/{token}/quote.pdf"
 
         # Generate PDF for attachments
         pdf_bytes = _generate_quotation_pdf(
@@ -358,48 +366,233 @@ async def submit_quotation(
             vendor_name=link.vendor.company_name if link.vendor else "Supplier",
         )
 
-        if link.requisition and link.requisition.creator and link.requisition.creator.email:
-            view_url = f"{str(request.base_url).rstrip('/')}/quotations/detail/{link.id}"
-            compare_url = f"{str(request.base_url).rstrip('/')}/quotations/compare/{link.requisition_id}" if link.requisition_id else None
+        req_ref = link.requisition.reference_code if (link.requisition and hasattr(link.requisition, "reference_code")) else ""
+
+        if link.requisition and link.requisition.creator:
+            view_url = f"{base_url}/quotations/detail/{link.id}"
+            compare_url = f"{base_url}/quotations/compare/{link.requisition_id}" if link.requisition_id else None
             
             is_blind = False
             if hasattr(link.requisition.creator, "is_procurement_blind"):
                 is_blind = link.requisition.creator.is_procurement_blind
                 
-            req_ref = link.requisition.reference_code if (link.requisition and hasattr(link.requisition, "reference_code")) else ""
-            notification_payloads = await build_submission_notification(
-                to=link.requisition.creator.email,
-                vendor_name=link.vendor.company_name if link.vendor else "Supplier",
-                requisition_title=link.requisition.title,
-                view_url=view_url,
-                pdf_bytes=pdf_bytes,
-                is_blind=is_blind,
-                compare_url=compare_url,
-                requisition_ref=req_ref,
-                officer_user=link.requisition.creator,
-            )
-            email_params.extend(notification_payloads)
+            if link.requisition.creator.email:
+                notification_payloads = await build_submission_notification(
+                    to=link.requisition.creator.email,
+                    vendor_name=link.vendor.company_name if link.vendor else "Supplier",
+                    requisition_title=link.requisition.title,
+                    view_url=view_url,
+                    pdf_bytes=pdf_bytes,
+                    is_blind=is_blind,
+                    compare_url=compare_url,
+                    requisition_ref=req_ref,
+                    officer_user=link.requisition.creator,
+                )
+                email_params.extend(notification_payloads)
 
-        if link.vendor and link.vendor.contact_email:
-            req_ref = link.requisition.reference_code if (link.requisition and hasattr(link.requisition, "reference_code")) else ""
-            email_params.append(
-                await build_submission_confirmation(
-                    to=link.vendor.contact_email,
+            sms_params.extend(
+                await build_submission_notification_sms(
+                    to_phone=getattr(link.requisition.creator, "phone", None),
+                    vendor_name=link.vendor.company_name if link.vendor else "Supplier",
+                    requisition_title=link.requisition.title,
+                    view_url=view_url,
+                    quote_pdf_url=quote_pdf_url,
+                    is_blind=is_blind,
+                    compare_url=compare_url,
+                    requisition_ref=req_ref,
+                    officer_user=link.requisition.creator,
+                )
+            )
+
+        if link.vendor:
+            if link.vendor.contact_email:
+                email_params.append(
+                    await build_submission_confirmation(
+                        to=link.vendor.contact_email,
+                        vendor_name=link.vendor.contact_person or link.vendor.company_name,
+                        requisition_title=link.requisition.title if link.requisition else "Quotation",
+                        pdf_bytes=pdf_bytes,
+                        company_name=link.vendor.company_name if link.vendor else None,
+                        contact_person=link.vendor.contact_person if link.vendor else None,
+                        requisition_ref=req_ref,
+                        for_user=link.requisition.creator if link.requisition else None,
+                    )
+                )
+            sms_params.extend(
+                await build_submission_confirmation_sms(
+                    to_phone=link.vendor.phone,
                     vendor_name=link.vendor.contact_person or link.vendor.company_name,
                     requisition_title=link.requisition.title if link.requisition else "Quotation",
-                    pdf_bytes=pdf_bytes,
+                    quote_pdf_url=quote_pdf_url,
                     company_name=link.vendor.company_name if link.vendor else None,
                     contact_person=link.vendor.contact_person if link.vendor else None,
                     requisition_ref=req_ref,
-                    for_user=link.requisition.creator if link.requisition else None,
                 )
             )
 
         if email_params:
             await send_batch(email_params)
+        if sms_params:
+            await send_sms_batch(sms_params)
     except Exception as e:
         import logging
-        logging.getLogger(__name__).exception("Failed to send submission emails: %s", e)
+        logging.getLogger(__name__).exception("Failed to send submission emails/SMS: %s", e)
 
     await db.commit()
     return RedirectResponse(url=f"/vendor-quote/{token}", status_code=303)
+
+
+@router.get("/{token}/rfq.pdf")
+async def vendor_rfq_pdf(
+    token: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """Token-authenticated RFQ PDF download for suppliers (used in SMS & portal links)."""
+    from datetime import UTC, datetime
+    from sqlalchemy.orm import selectinload
+    from app.reports.pdf_service import generate_rfq_pdf
+
+    result = await db.execute(
+        select(RequisitionVendor)
+        .options(
+            selectinload(RequisitionVendor.vendor),
+            selectinload(RequisitionVendor.requisition),
+            selectinload(RequisitionVendor.shortlisted_items),
+        )
+        .where(RequisitionVendor.unique_link_token == token)
+    )
+    link = result.scalar_one_or_none()
+    if not link or not link.requisition:
+        raise HTTPException(status_code=404, detail="RFQ document not found")
+    if link.status == "cancelled" or link.requisition.status in ("cancelled", "rejected"):
+        raise HTTPException(status_code=403, detail="This RFQ has been cancelled")
+
+    req = link.requisition
+    vendor_name = link.vendor.company_name if link.vendor else "Supplier"
+
+    items_for_pdf = req.items or []
+    if link.shortlisted_items:
+        items_for_pdf = []
+        for s_item in link.shortlisted_items:
+            desc = ""
+            if req.items and 0 <= s_item.item_index < len(req.items):
+                desc = req.items[s_item.item_index].get("description", "")
+            items_for_pdf.append({
+                "name": s_item.item_name,
+                "description": desc,
+                "shortlisted_qty": s_item.shortlisted_qty,
+                "qty": s_item.shortlisted_qty,
+            })
+
+    issuer_name = (
+        (req.creator.full_name or req.creator.username)
+        if getattr(req, "creator", None)
+        else "Procurement"
+    )
+    pdf_bytes = generate_rfq_pdf(
+        req,
+        vendor_name,
+        items_for_pdf,
+        issuer_name=issuer_name,
+        issued_at=link.link_sent_at or link.created_at or datetime.now(UTC),
+    )
+    if not pdf_bytes:
+        raise HTTPException(status_code=500, detail="Could not generate RFQ PDF")
+
+    filename = f"RFQ_{req.reference_code}.pdf"
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="{filename}"'},
+    )
+
+
+@router.get("/{token}/quote.pdf")
+async def vendor_submitted_quote_pdf(
+    token: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """Token-authenticated PDF of the supplier's submitted quotation copy."""
+    from sqlalchemy.orm import selectinload
+
+    result = await db.execute(
+        select(RequisitionVendor)
+        .options(
+            selectinload(RequisitionVendor.vendor),
+            selectinload(RequisitionVendor.requisition),
+            selectinload(RequisitionVendor.quotations),
+        )
+        .where(RequisitionVendor.unique_link_token == token)
+    )
+    link = result.scalar_one_or_none()
+    if not link or not link.quotation:
+        raise HTTPException(status_code=404, detail="Submitted quotation not found")
+
+    req_title = link.requisition.title if link.requisition else "Quotation"
+    vendor_name = link.vendor.company_name if link.vendor else "Supplier"
+    pdf_bytes = _generate_quotation_pdf(
+        link.quotation.form_data or {},
+        req_title=req_title,
+        vendor_name=vendor_name,
+    )
+    if not pdf_bytes:
+        raise HTTPException(status_code=500, detail="Could not generate quotation PDF")
+
+    safe_vendor = vendor_name.replace(" ", "_")
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="Quotation_{safe_vendor}.pdf"'},
+    )
+
+
+@router.get("/{token}/work-order.pdf")
+async def vendor_work_order_pdf(
+    token: str,
+    db: AsyncSession = Depends(get_db),
+):
+    """Token-authenticated Work Order PDF download for the awarded supplier."""
+    from sqlalchemy.orm import selectinload
+    from app.work_orders.models import WorkOrder
+    from app.work_orders.service import generate_work_order_pdf
+    from app.settings.models import SystemSettings
+
+    result = await db.execute(
+        select(RequisitionVendor)
+        .options(
+            selectinload(RequisitionVendor.vendor),
+            selectinload(RequisitionVendor.requisition),
+            selectinload(RequisitionVendor.quotations),
+        )
+        .where(RequisitionVendor.unique_link_token == token)
+    )
+    link = result.scalar_one_or_none()
+    if not link:
+        raise HTTPException(status_code=404, detail="Link not found")
+
+    wo_res = await db.execute(
+        select(WorkOrder)
+        .where(WorkOrder.requisition_vendor_id == link.id)
+        .order_by(WorkOrder.created_at.desc())
+    )
+    wo = wo_res.scalars().first()
+    if not wo:
+        raise HTTPException(status_code=404, detail="Work order not issued yet")
+
+    letterhead_url = None
+    if wo.letterhead_slot:
+        lh_row = await db.get(SystemSettings, f"letterhead_{wo.letterhead_slot}")
+        if lh_row:
+            letterhead_url = lh_row.value
+    if link.quotation and link.quotation.form_data:
+        wo._quotation_data = link.quotation.form_data
+
+    pdf_bytes = await generate_work_order_pdf(wo, letterhead_url)
+    if not pdf_bytes:
+        raise HTTPException(status_code=500, detail="Could not generate work order PDF")
+
+    return Response(
+        content=pdf_bytes,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="WorkOrder_{wo.id[:8].upper()}.pdf"'},
+    )

@@ -284,13 +284,15 @@ async def issue_work_order(
     await db.flush()
     await db.commit()
 
-    # Send email (after commit so WO has all data)
+    # Send email + companion SMS (after commit so WO has all data)
     email_sent = False
-    if pdf_bytes and rv.vendor and rv.vendor.contact_email:
+    if pdf_bytes and rv.vendor and (rv.vendor.contact_email or rv.vendor.phone):
         try:
-            email_sent = await send_work_order_email(wo, pdf_bytes)
+            base_url = str(request.base_url).rstrip("/")
+            wo_pdf_link = f"{base_url}/vendor-quote/{rv.unique_link_token}/work-order.pdf"
+            email_sent = await send_work_order_email(wo, pdf_bytes, pdf_url=wo_pdf_link)
         except Exception:
-            logger.exception("Failed to email work order for WO %s", wo.id)
+            logger.exception("Failed to email/SMS work order for WO %s", wo.id)
 
     if email_sent:
         result_message = "Work+order+issued+and+emailed"

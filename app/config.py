@@ -29,6 +29,17 @@ class Settings(BaseSettings):
     mail_from: str = "portal@wenerbd.cloud"
     # MD Email (Production/Demo): mahmudtarek1971@gmail.com
     default_cc: str = ""
+
+    # SMS Gateway (RML Connect / Route Mobile BD)
+    sms_enabled: bool = False
+    sms_api_url: str = "https://apibd.rmlconnect.net:8443/bulksms/personalizedbulksms"
+    sms_username: str = ""
+    sms_password: str = ""
+    sms_source: str = "WENER"
+    sms_default_cc: str = ""
+    # Safety override: when non-empty, ALL outbound SMS route ONLY to this phone number
+    sms_test_override_number: str = ""
+
     secret_key: str = "dev-secret-change-in-production"
     debug: bool = True
     enable_seed_endpoint: bool = False

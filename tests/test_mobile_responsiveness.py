@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 from bs4 import BeautifulSoup
 
-TEMPLATES_DIR = Path("/home/muhts/dev/Codes/wes-vendor/app/templates")
+TEMPLATES_DIR = Path(__file__).resolve().parent.parent / "app" / "templates"
 
 
 # ==============================================================================

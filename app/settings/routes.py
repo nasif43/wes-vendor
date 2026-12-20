@@ -39,6 +39,17 @@ async def settings_page(
     cc_row = await db.get(SystemSettings, SystemSettings.cc_emails_key())
     cc_emails: list[str] = cc_row.get_list() if cc_row else []
 
+    cc_phones_row = await db.get(SystemSettings, SystemSettings.cc_phones_key())
+    cc_phones: list[str] = cc_phones_row.get_list() if cc_phones_row else []
+
+    from app.config import get_settings
+    cfg = get_settings()
+    sms_status = {
+        "enabled": bool(cfg.sms_enabled and cfg.sms_username and cfg.sms_password),
+        "source": cfg.sms_source or "WENER",
+        "test_override": cfg.sms_test_override_number or "",
+    }
+
     # Load letterhead slots (1–4)
     letterheads: dict[str, str | None] = {}
     letterhead_names: dict[str, str] = {}
@@ -57,8 +68,11 @@ async def settings_page(
         {
             "user": user,
             "cc_emails": cc_emails,
+            "cc_phones": cc_phones,
+            "sms_status": sms_status,
             "saved": request.query_params.get("saved"),
             "error": request.query_params.get("error"),
+            "sms_test_sent": request.query_params.get("sms_test_sent"),
             "letterheads": letterheads,
             "letterhead_names": letterhead_names,
             "active_slot": active_slot,
@@ -112,6 +126,82 @@ async def remove_cc_email(
         logger.info("CC email removed by %s: %s", user.email, email)
 
     return RedirectResponse("/settings?saved=1", status_code=303)
+
+
+@router.post("/cc-phones/add")
+async def add_cc_phone(
+    request: Request,
+    phone: str = Form(...),
+    user: UserProfile = Depends(require_settings_access),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.sms.rml import invalidate_cc_phones_cache, normalize_bd_phone
+
+    norm = normalize_bd_phone(phone)
+    if not norm:
+        return RedirectResponse("/settings?error=invalid_phone", status_code=303)
+
+    row = await db.get(SystemSettings, SystemSettings.cc_phones_key())
+    if row is None:
+        row = SystemSettings(key=SystemSettings.cc_phones_key(), value="[]")
+        db.add(row)
+
+    phones = row.get_list()
+    if norm not in phones:
+        phones.append(norm)
+        row.value = SystemSettings.encode_list(phones)
+
+    await db.commit()
+    invalidate_cc_phones_cache()
+    logger.info("SMS CC phone added by %s: %s", user.email, norm)
+    return RedirectResponse("/settings?saved=1", status_code=303)
+
+
+@router.post("/cc-phones/remove")
+async def remove_cc_phone(
+    request: Request,
+    phone: str = Form(...),
+    user: UserProfile = Depends(require_settings_access),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.sms.rml import invalidate_cc_phones_cache
+
+    clean = phone.strip()
+    row = await db.get(SystemSettings, SystemSettings.cc_phones_key())
+    if row:
+        phones = [p for p in row.get_list() if p != clean]
+        row.value = SystemSettings.encode_list(phones)
+        await db.commit()
+        invalidate_cc_phones_cache()
+        logger.info("SMS CC phone removed by %s: %s", user.email, clean)
+
+    return RedirectResponse("/settings?saved=1", status_code=303)
+
+
+@router.post("/sms/test")
+async def send_test_sms(
+    request: Request,
+    phone: str = Form(...),
+    user: UserProfile = Depends(require_settings_access),
+):
+    from app.sms.rml import normalize_bd_phone, send_sms
+
+    norm = normalize_bd_phone(phone)
+    if not norm:
+        return RedirectResponse("/settings?error=invalid_phone", status_code=303)
+
+    base_url = str(request.base_url).rstrip("/")
+    msg = (
+        "Wener Trading Co. [TEST]\n"
+        f"SMS gateway verified by {user.full_name}.\n"
+        f"Portal: {base_url}/settings\n"
+        "- Wener Supplier Portal"
+    )
+    res = await send_sms(norm, msg)
+    if res.get("ok"):
+        return RedirectResponse("/settings?sms_test_sent=1", status_code=303)
+    return RedirectResponse("/settings?error=sms_test_failed", status_code=303)
+
 
 @router.post("/letterhead/upload")
 async def upload_letterhead(
