@@ -859,11 +859,14 @@
                             {% set is_active_link = (link.id in active_link_ids) if active_link_ids is defined else true %}
                             {% if req_status_str == 'awarded' and (user.is_procurement or user.role == 'admin') and not issued_wo and not vendor_has_wo and is_active_link and (link.is_shortlisted or (decision and decision.winning_vendor_id == link.vendor_id)) %}
                             <form method="post" action="/work-orders/issue/{{ req.id }}/{{ link.id }}" class="flex flex-wrap items-center gap-1.5">
-                                <select name="letterhead_slot" class="min-h-[44px] text-xs border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                {% if letterheads %}
+                                <select name="letterhead_slot" aria-label="Work Order letterhead" class="min-h-[44px] text-xs border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                    <option value="">Default Letterhead</option>
                                     {% for slot, name in letterheads.items() %}
                                     <option value="{{ slot }}">{{ name }}</option>
                                     {% endfor %}
                                 </select>
+                                {% endif %}
                                 <button type="submit" class="min-h-[44px] bg-brand-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-brand-700 transition">Issue WO</button>
                             </form>
                             {% endif %}
