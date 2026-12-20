@@ -138,10 +138,10 @@
                     <h1 style="font-size: 18pt; font-weight: 900; margin: 0; color: #0f172a; text-transform: uppercase; letter-spacing: -0.5px;">
                         WENER TRADING COMPANY
                     </h1>
-                    <p style="font-size: 8pt; margin: 2px 0 0 0; color: #475569; font-weight: 600;">
+                    <p style="font-size: 9pt; margin: 2px 0 0 0; color: #475569; font-weight: 600;">
                         TMT Engineering &amp; Manufacturing Co. Ltd. · Procurement &amp; Supply Chain Division
                     </p>
-                    <p style="font-size: 7.5pt; margin: 1px 0 0 0; color: #64748b;">
+                    <p style="font-size: 9pt; margin: 1px 0 0 0; color: #475569;">
                         Mirer Bazar, Pubail, Gazipur · Contact: +88 01700 776 239 · wenerfanltd@gmail.com
                     </p>
                 </div>
@@ -149,7 +149,7 @@
                     <div style="display: inline-block; border: 1.5px solid #0f172a; background: #f8fafc; padding: 4px 10px; font-family: monospace; font-weight: 800; font-size: 11pt;">
                         {{ req.reference_code }}
                     </div>
-                    <p style="font-size: 8pt; font-family: monospace; margin: 4px 0 0 0; color: #334155;">
+                    <p style="font-size: 9pt; font-family: monospace; margin: 4px 0 0 0; color: #334155;">
                         Date: {{ req.created_at | format_date_bst('%B %d, %Y') }}
                     </p>
                 </div>
@@ -161,23 +161,23 @@
                 </span>
             </div>
 
-            <table style="width: 100%; border: none; margin-top: 10px; font-size: 8.5pt;">
+            <table style="width: 100%; border: none; margin-top: 10px; font-size: 9pt;">
                 <tr>
                     <td style="border: none; padding: 2px 0; width: 60%; vertical-align: top;">
-                        <strong style="color: #475569; text-transform: uppercase; font-size: 7.5pt;">Requisition / Project Title:</strong><br>
+                        <strong style="color: #475569; text-transform: uppercase; font-size: 9pt;">Requisition / Project Title:</strong><br>
                         <span style="font-size: 10pt; font-weight: 700; color: #0f172a;">{{ req.title }}</span>
                     </td>
                     <td style="border: none; padding: 2px 0; width: 40%; vertical-align: top; text-align: right;">
-                        <strong style="color: #475569; text-transform: uppercase; font-size: 7.5pt;">Prepared By:</strong><br>
+                        <strong style="color: #475569; text-transform: uppercase; font-size: 9pt;">Prepared By:</strong><br>
                         <span style="font-size: 9.5pt; font-weight: 600; color: #0f172a;">{{ req.creator.full_name if req.creator else 'Procurement Officer' }}</span>
-                        <div style="font-size: 8pt; color: #64748b;">Status: <strong>{{ req.status.value.replace('_', ' ').upper() }}</strong></div>
+                        <div style="font-size: 9pt; color: #475569;">Status: <strong>{{ req.status.value.replace('_', ' ').upper() }}</strong></div>
                     </td>
                 </tr>
                 {% if req.notes %}
                 <tr>
                     <td colspan="2" style="border: none; padding: 4px 0 0 0;">
-                        <strong style="color: #475569; text-transform: uppercase; font-size: 7.5pt;">General Notes &amp; Delivery Instructions:</strong>
-                        <div style="font-size: 8pt; color: #1e293b; background: #f8fafc; padding: 4px 6px; border: 1px solid #e2e8f0; margin-top: 2px; border-radius: 4px;">
+                        <strong style="color: #475569; text-transform: uppercase; font-size: 9pt;">General Notes &amp; Delivery Instructions:</strong>
+                        <div style="font-size: 9pt; color: #1e293b; background: #f8fafc; padding: 4px 6px; border: 1px solid #e2e8f0; margin-top: 2px; border-radius: 4px;">
                             {{ req.notes }}
                         </div>
                     </td>
@@ -564,40 +564,40 @@
          DEDICATED FORMAL A4 SIGNATURE BLOCK (Visible only on @media print)
          ════════════════════════════════════════════════════════════════════════ -->
     <div class="print-only" style="margin-top: 36px; padding-top: 10px;">
-        <table style="width: 100%; border: none; text-align: center; font-size: 8.5pt;">
+        <table style="width: 100%; border: none; text-align: center; font-size: 9pt;">
             <tr>
                 <td style="border: none; width: 33%; vertical-align: top; padding: 0 12px;">
                     <div style="border-top: 1.5px solid #0f172a; padding-top: 6px;">
-                        <strong style="font-size: 9pt; color: #0f172a; display: block;">
+                        <strong style="font-size: 9.5pt; color: #0f172a; display: block;">
                             {{ req.creator.full_name if req.creator else 'Procurement Officer' }}
                         </strong>
-                        <span style="font-size: 7.5pt; text-transform: uppercase; color: #475569; letter-spacing: 0.5px;">Prepared By (Requester)</span>
-                        <div style="font-size: 7.5pt; color: #64748b; font-family: monospace; margin-top: 3px;">
+                        <span style="font-size: 9pt; text-transform: uppercase; color: #475569; letter-spacing: 0.4px;">Prepared By (Requester)</span>
+                        <div style="font-size: 9pt; color: #475569; font-family: monospace; margin-top: 3px;">
                             Date: {{ req.created_at | format_date_bst('%d/%m/%Y') }}
                         </div>
                     </div>
                 </td>
                 <td style="border: none; width: 34%; vertical-align: top; padding: 0 12px;">
                     <div style="border-top: 1.5px solid #0f172a; padding-top: 6px;">
-                        <strong style="font-size: 9pt; color: #0f172a; display: block;">Procurement Lead / DGM</strong>
-                        <span style="font-size: 7.5pt; text-transform: uppercase; color: #475569; letter-spacing: 0.5px;">Checked &amp; Verified By</span>
-                        <div style="font-size: 7.5pt; color: #64748b; font-family: monospace; margin-top: 3px;">
+                        <strong style="font-size: 9.5pt; color: #0f172a; display: block;">Procurement Lead / DGM</strong>
+                        <span style="font-size: 9pt; text-transform: uppercase; color: #475569; letter-spacing: 0.4px;">Checked &amp; Verified By</span>
+                        <div style="font-size: 9pt; color: #475569; font-family: monospace; margin-top: 3px;">
                             Date: ____________________
                         </div>
                     </div>
                 </td>
                 <td style="border: none; width: 33%; vertical-align: top; padding: 0 12px;">
                     <div style="border-top: 1.5px solid #0f172a; padding-top: 6px;">
-                        <strong style="font-size: 9pt; color: #0f172a; display: block;">Nazir Ahmed (Chairman)</strong>
-                        <span style="font-size: 7.5pt; text-transform: uppercase; color: #475569; letter-spacing: 0.5px;">Approved By (Management)</span>
-                        <div style="font-size: 7.5pt; color: #64748b; font-family: monospace; margin-top: 3px;">
+                        <strong style="font-size: 9.5pt; color: #0f172a; display: block;">Nazir Ahmed (Chairman)</strong>
+                        <span style="font-size: 9pt; text-transform: uppercase; color: #475569; letter-spacing: 0.4px;">Approved By (Management)</span>
+                        <div style="font-size: 9pt; color: #475569; font-family: monospace; margin-top: 3px;">
                             Date: ____________________
                         </div>
                     </div>
                 </td>
             </tr>
         </table>
-        <div style="text-align: center; font-size: 7pt; color: #94a3b8; border-top: 1px solid #e2e8f0; margin-top: 24px; padding-top: 6px; font-family: monospace;">
+        <div style="text-align: center; font-size: 9pt; color: #475569; border-top: 1px solid #cbd5e1; margin-top: 24px; padding-top: 6px; font-family: monospace;">
             Official Requisition Copy · Reference: {{ req.reference_code }} · Wener Trading Company / TMT Engineering &amp; Manufacturing Co. Ltd.
         </div>
     </div>
