@@ -107,7 +107,9 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
                 f"</tr>"
             )
 
-        # Dynamic Terms & Conditions from Quotation
+        # Dynamic Terms & Conditions from Quotation + Mandatory Standard Terms
+        from app.utils.terms import SUPPLIER_STANDARD_TERMS, supplier_terms_email_html
+        import html as _html
         terms_items = []
         if isinstance(quotation, dict):
             delivery_days = quotation.get("delivery_days")
@@ -124,7 +126,11 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
             if notes:
                 terms_items.append(f"<li><b>Special Conditions:</b> {notes}</li>")
 
-        terms_html = "".join(terms_items) if terms_items else "<li>Terms strictly as per approved quotation specifications.</li>"
+        if not terms_items:
+            terms_items.append("<li>Terms strictly as per approved quotation specifications.</li>")
+        for std_term in SUPPLIER_STANDARD_TERMS:
+            terms_items.append(f"<li><b>{_html.escape(std_term)}</b></li>")
+        terms_html = "".join(terms_items)
 
         # Vendor Contact Information
         vendor_name = vendor.company_name if vendor else "N/A"
@@ -341,6 +347,7 @@ async def send_work_order_email(
 
         email_sent = False
         if vendor.contact_email:
+            from app.utils.terms import supplier_terms_email_html
             html = f"""
             <h2>Work Order Issued</h2>
             <p>Dear {supplier_name},</p>
@@ -348,6 +355,7 @@ async def send_work_order_email(
             <strong>{req_title}</strong>.</p>
             <p>Kindly proceed with the delivery of the requested items as per the agreed specifications.</p>
             <p>Work Order Reference: <strong>{wo_ref}</strong></p>
+            {supplier_terms_email_html()}
             """
 
             payload = _apply_cc({

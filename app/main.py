@@ -23,11 +23,13 @@ from app.utils.date_formatting import (
     format_date_bst,
     format_time_bst,
 )
+from app.utils.terms import SUPPLIER_STANDARD_TERMS
 
 logger = logging.getLogger(__name__)
 settings = get_settings()
 
 templates = Jinja2Templates(directory="app/templates")
+templates.env.globals["supplier_terms"] = SUPPLIER_STANDARD_TERMS
 templates.env.filters["qty_format"] = format_quantity
 templates.env.filters["format_quantity"] = format_quantity
 templates.env.filters["money_inr"] = format_indian_number

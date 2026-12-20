@@ -266,6 +266,9 @@ async def build_vendor_invitation(
     footer = _email_footer()
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
 
+    from app.utils.terms import supplier_terms_email_html
+    terms_html = supplier_terms_email_html()
+
     html = f"""
     {cc_box}
     <h2>Quotation Request</h2>
@@ -274,6 +277,7 @@ async def build_vendor_invitation(
     <p>Please review the attached Request for Quotation (RFQ) document with specifications.</p>
     <p><a href="{quote_url}" style="display:inline-block;background:#1d4ed8;color:white;padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600;margin:15px 0;">Click here to submit your quotation online</a></p>
     <p>This link is unique to you. Do not share it.</p>
+    {terms_html}
     {footer}
     """
     payload = {
@@ -303,11 +307,13 @@ async def build_decision_notification(
     footer = _email_footer()
 
     if approved is True:
+        from app.utils.terms import supplier_terms_email_html
         subject = f"{prefix}Congratulations! Your quote for {requisition_title} was accepted"
         body = (
             f"{cc_box}<p>{salutation}</p><p>Your quotation for "
             f"<strong>{requisition_title}</strong> has been accepted. "
             f"We will be in touch shortly with official next steps.</p>"
+            f"{supplier_terms_email_html()}"
             f"{footer}"
         )
     elif approved is False:
@@ -427,12 +433,16 @@ async def build_submission_confirmation(
     footer = _email_footer()
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
 
+    from app.utils.terms import supplier_terms_email_html
+    terms_html = supplier_terms_email_html()
+
     html = f"""
     {cc_box}
     <h2>Quotation Received</h2>
     <p>{salutation}</p>
     <p>Thank you for submitting your quotation for <strong>{requisition_title}</strong>. We have received it successfully and will review it shortly.</p>
     <p>Attached is a copy of your submitted quotation for your records.</p>
+    {terms_html}
     {footer}
     """
     payload = {
@@ -468,6 +478,9 @@ async def build_work_order_email(
     footer = _email_footer()
     prefix = f"[{requisition_ref or work_order_ref}] " if (requisition_ref or work_order_ref) else ""
 
+    from app.utils.terms import supplier_terms_email_html
+    terms_html = supplier_terms_email_html()
+
     html = f"""
     {cc_box}
     <h2>Work Order Issued</h2>
@@ -477,6 +490,7 @@ async def build_work_order_email(
     <p>Kindly proceed with the delivery of the requested items as per the agreed
     specifications and timeline.</p>
     {f'<p>Work Order Reference: <strong>{work_order_ref}</strong></p>' if work_order_ref else ''}
+    {terms_html}
     <p>If you have any questions regarding this order, please contact us directly.</p>
     {footer}
     """
@@ -560,6 +574,9 @@ async def build_negotiation_invitation(
     footer = _email_footer()
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
 
+    from app.utils.terms import supplier_terms_email_html
+    terms_html = supplier_terms_email_html()
+
     html = f"""
     {cc_box}
     <h2>Revised Quotation Request (Round 2)</h2>
@@ -572,6 +589,7 @@ async def build_negotiation_invitation(
     padding:10px 20px;border-radius:6px;text-decoration:none;font-weight:600;
     margin:20px 0;">Submit Revised Quotation</a></p>
     <p>This link is unique to you. Do not share it.</p>
+    {terms_html}
     {footer}
     """
     payload = {

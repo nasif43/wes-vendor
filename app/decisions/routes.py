@@ -374,6 +374,7 @@ async def approve_work_order(
             # Email the PDF
             if decision.winning_vendor and decision.winning_vendor.contact_email:
                 from app.email.resend import get_cc_emails, _apply_cc, send_batch, settings
+                from app.utils.terms import supplier_terms_email_html
                 cc = await get_cc_emails()
                 html = f"""
                 <h2>Work Order Approved</h2>
@@ -381,6 +382,7 @@ async def approve_work_order(
                 <p>Please find attached the official Work Order for
                 <strong>{decision.requisition.title if decision.requisition else ''}</strong>.</p>
                 <p>Please proceed with delivery as per agreed terms.</p>
+                {supplier_terms_email_html()}
                 """
                 payload = _apply_cc({
                     "from": f"Wener Supplier Management <{settings.mail_from}>",

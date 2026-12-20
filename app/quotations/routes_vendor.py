@@ -77,6 +77,9 @@ def _generate_quotation_pdf(form_data: dict | None, req_title: str, vendor_name:
         sub_date = dhaka_time.strftime("%B %d, %Y")
         sub_time = dhaka_time.strftime("%I:%M %p BST")
 
+        from app.utils.terms import supplier_terms_pdf_box_html
+        terms_box_html = supplier_terms_pdf_box_html("Terms &amp; Conditions")
+
         html_content = f"""
         <!DOCTYPE html><html>
         <head><meta charset="utf-8">
@@ -93,6 +96,7 @@ def _generate_quotation_pdf(form_data: dict | None, req_title: str, vendor_name:
         <tr><td colspan="2"><b>Amount in Words:</b> {amount_to_words_bangla(total_price)}</td></tr>
         </table>
         {table_html}
+        {terms_box_html}
         <div class="pdf-footer">
             Submitted by: <b>{vendor_name}</b> | Date: <b>{sub_date}</b> | Time: <b>{sub_time}</b> | Wener Supplier Platform
         </div>

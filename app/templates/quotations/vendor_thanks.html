@@ -11,5 +11,14 @@
     <p class="text-xs text-blue-200/90 max-w-sm mx-auto leading-relaxed mt-2">
         <strong>{{ req.title }}</strong>-এর জন্য আপনার দরপত্র সফলভাবে গ্রহণ করা হয়েছে। যাচাই-বাছাই শেষে আমরা আপনার সাথে যোগাযোগ করব।
     </p>
+
+    <div class="mt-6 max-w-md mx-auto bg-white/10 backdrop-blur border border-white/20 rounded-2xl p-4 text-left space-y-1.5">
+        <p class="text-[11px] font-bold uppercase tracking-wider text-amber-200">Terms &amp; Conditions</p>
+        <ul class="space-y-1 text-xs text-blue-50 leading-relaxed">
+            {% for term in supplier_terms %}
+            <li>{{ term }}</li>
+            {% endfor %}
+        </ul>
+    </div>
 </div>
 {% endblock %}

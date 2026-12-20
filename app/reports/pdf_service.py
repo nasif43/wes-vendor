@@ -5,6 +5,7 @@ from datetime import UTC
 from weasyprint import HTML
 
 from app.utils.number_formatting import format_quantity
+from app.utils.terms import supplier_terms_pdf_box_html
 
 logger = logging.getLogger(__name__)
 
@@ -274,6 +275,8 @@ def generate_rfq_pdf(
   </table>
 
   {notes_block}
+
+  {supplier_terms_pdf_box_html("Terms &amp; Conditions")}
 
   <div class="footer">
     Issued by: <strong>{safe_issuer}</strong> &nbsp;|&nbsp; Date: <strong>{date_str}</strong> &nbsp;|&nbsp; Time: <strong>{time_str} BST</strong>
