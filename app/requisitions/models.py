@@ -48,6 +48,10 @@ class Requisition(Base):
     item_description: Mapped[str] = mapped_column(Text, nullable=True)
     quantity: Mapped[float] = mapped_column(Numeric, nullable=True)
     items: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    # Demand requisition supporting files (PDFs / pasted screenshots).
+    # Stored as a JSON list of {"id", "url", "filename", "content_type", "size_bytes", "visibility", "source", "uploaded_at"}
+    # Internal-only by default; list structure keeps scope open for multi-attachment & visibility toggling.
+    demand_attachments: Mapped[list | None] = mapped_column(JSON, nullable=True)
     unit: Mapped[str | None] = mapped_column(String(50), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[RequisitionStatus] = mapped_column(

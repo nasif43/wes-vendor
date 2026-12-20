@@ -211,6 +211,7 @@ async def init_db() -> None:
                 ("receiver_number", "VARCHAR(255)"),
                 ("rejected_reason", "TEXT"),
                 ("items", "JSONB"),
+                ("demand_attachments", "JSONB"),
             ]:
                 if not col_exists("requisitions", col):
                     await conn.execute(text(f"ALTER TABLE requisitions ADD COLUMN IF NOT EXISTS {col} {defn}"))
@@ -375,6 +376,7 @@ async def init_db() -> None:
                 ("payment_status", "VARCHAR(50) DEFAULT 'pending'"), ("received_pieces", "INTEGER"),
                 ("received_at", "DATETIME"), ("qc_number", "VARCHAR(255)"),
                 ("receiver_number", "VARCHAR(255)"), ("rejected_reason", "TEXT"), ("items", "TEXT"),
+                ("demand_attachments", "TEXT"),
             ]:
                 if not col_exists("requisitions", col):
                     await conn.execute(text(f"ALTER TABLE requisitions ADD COLUMN {col} {defn}"))

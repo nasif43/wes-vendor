@@ -1,9 +1,11 @@
 from datetime import UTC, datetime
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Form, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.datastructures import UploadFile as StarletteUploadFile
 
 from app.audit.service import log_action
 from app.auth.models import UserProfile, UserRole
@@ -15,6 +17,69 @@ from app.settings.models import SystemSettings
 from app.requisitions.models import RequisitionVendor
 
 router = APIRouter()
+
+ALLOWED_DEMAND_MIME_TYPES = {
+    "application/pdf": "pdf",
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/jpg": "jpg",
+    "image/webp": "webp",
+    "image/gif": "gif",
+}
+MAX_DEMAND_FILE_BYTES = 15 * 1024 * 1024  # 15 MB per file
+DEFAULT_MAX_DEMAND_ATTACHMENTS = 1  # Bump to enable multi-attachment without schema changes
+
+
+async def _save_demand_attachments(
+    req_id: str,
+    raw_files: list,
+    *,
+    max_files: int = DEFAULT_MAX_DEMAND_ATTACHMENTS,
+    visibility: str = "internal",
+) -> list[dict]:
+    """Validate and store demand requisition PDF/image uploads. Returns structured metadata list."""
+    from app.storage import BUCKET_NAME, upload_file
+
+    saved: list[dict] = []
+    for f in raw_files:
+        if len(saved) >= max_files:
+            break
+        if not isinstance(f, StarletteUploadFile) and not hasattr(f, "read"):
+            continue
+        filename = (getattr(f, "filename", None) or "").strip()
+        content_type = (getattr(f, "content_type", None) or "").lower().strip()
+        if not filename and not content_type:
+            continue
+        data = await f.read()
+        if not data or len(data) > MAX_DEMAND_FILE_BYTES:
+            continue
+
+        ext = ALLOWED_DEMAND_MIME_TYPES.get(content_type)
+        if not ext and "." in filename:
+            cand = filename.rsplit(".", 1)[-1].lower()
+            if cand in ("pdf", "png", "jpg", "jpeg", "webp", "gif"):
+                ext = "jpg" if cand == "jpeg" else cand
+                if not content_type:
+                    content_type = "application/pdf" if ext == "pdf" else f"image/{'jpeg' if ext == 'jpg' else ext}"
+        if not ext:
+            continue
+
+        file_id = str(uuid4())
+        safe_name = filename or f"pasted-demand-{file_id[:8]}.{ext}"
+        remote_path = f"demand_requisitions/{req_id}/{file_id}.{ext}"
+        url = await upload_file(BUCKET_NAME, remote_path, data, content_type or "application/octet-stream")
+        if url:
+            saved.append({
+                "id": file_id,
+                "url": url,
+                "filename": safe_name,
+                "content_type": content_type or ("application/pdf" if ext == "pdf" else f"image/{ext}"),
+                "size_bytes": len(data),
+                "visibility": visibility,
+                "source": "paste" if safe_name.startswith("pasted-") else "upload",
+                "uploaded_at": datetime.now(UTC).isoformat(),
+            })
+    return saved
 
 
 @router.get("", response_class=HTMLResponse)
@@ -344,7 +409,25 @@ async def update_requisition(
         req.unit = items[0]["unit"]
     req.item_description = "Multiple items" if items else ""
     req.notes = notes or None
-    
+
+    # Optional demand attachment update (remove or replace/add)
+    remove_ids = set(form_data.getlist("remove_demand_attachment_id"))
+    existing_atts = [
+        att for att in (req.demand_attachments or [])
+        if isinstance(att, dict) and att.get("id") not in remove_ids
+    ]
+    raw_demand_files = form_data.getlist("demand_attachments")
+    if raw_demand_files:
+        new_atts = await _save_demand_attachments(req.id, raw_demand_files)
+        if new_atts:
+            # In single-attachment mode, new upload replaces previous; when max > 1, merges cleanly
+            if DEFAULT_MAX_DEMAND_ATTACHMENTS == 1:
+                existing_atts = new_atts[:1]
+            else:
+                existing_atts = (existing_atts + new_atts)[:DEFAULT_MAX_DEMAND_ATTACHMENTS]
+    if remove_ids or raw_demand_files:
+        req.demand_attachments = existing_atts or None
+
     await db.flush()
     
     await log_action(
@@ -435,6 +518,13 @@ async def create_requisition(
     )
     db.add(req)
     await db.flush()
+
+    raw_demand_files = form_data.getlist("demand_attachments")
+    if raw_demand_files:
+        saved_atts = await _save_demand_attachments(req.id, raw_demand_files)
+        if saved_atts:
+            req.demand_attachments = saved_atts
+            await db.flush()
 
     # ── Audit log ──────────────────────────────────────────────────────────────
     await log_action(

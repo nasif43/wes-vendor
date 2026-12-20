@@ -1,0 +1,272 @@
+<!-- Demand Requisition Attachment Widget (PDF Upload + Drag-Drop + Ctrl+V Paste) -->
+<!-- Scope: single internal attachment by default (MAX_DEMAND_ATTACHMENTS = 1); array-backed for easy multi-file expansion -->
+<div class="mt-5 pt-5 border-t border-slate-200/80" id="demand-attachment-section" data-max-files="1">
+    <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2">
+            <label for="demand-attachment-input" class="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                Demand Requisition Attachment
+            </label>
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-600">
+                Internal Only
+            </span>
+        </div>
+        <span class="text-[11px] text-slate-500">
+            Upload PDF/Image or press <kbd class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] text-slate-700">Ctrl+V</kbd> to paste screenshot
+        </span>
+    </div>
+
+    {% if existing_demand_attachments %}
+    <div id="existing-demand-attachments" class="mb-3 space-y-2">
+        {% for att in existing_demand_attachments %}
+        <div class="existing-demand-item flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200" data-att-id="{{ att.id }}">
+            <div class="flex items-center gap-3 min-w-0">
+                {% if att.content_type and att.content_type.startswith('image/') %}
+                <img src="{{ att.url }}" alt="{{ att.filename }}" class="w-10 h-10 rounded-lg object-cover border border-slate-200 shrink-0 bg-white">
+                {% else %}
+                <div class="w-10 h-10 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-700 font-mono text-[10px] font-bold shrink-0">PDF</div>
+                {% endif %}
+                <div class="min-w-0">
+                    <a href="{{ att.url }}" target="_blank" rel="noopener" class="block text-xs font-semibold text-slate-900 hover:text-brand-700 truncate">{{ att.filename }}</a>
+                    <span class="text-[11px] text-slate-500">Current attachment · {% if att.size_bytes %}{{ (att.size_bytes / 1024) | round(1) }} KB{% else %}Saved{% endif %}</span>
+                </div>
+            </div>
+            <button type="button" onclick="markExistingAttachmentRemoved(this, '{{ att.id }}')"
+                    class="min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition shrink-0"
+                    title="Remove attachment">
+                Remove &times;
+            </button>
+        </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Interactive Dropzone & Paste Target -->
+    <div id="demand-dropzone"
+         class="relative rounded-xl border border-dashed border-slate-300 bg-slate-50/70 hover:bg-slate-50 hover:border-brand-400 transition px-4 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-600 shrink-0 shadow-2xs">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/>
+                </svg>
+            </div>
+            <div class="min-w-0">
+                <p class="text-xs font-semibold text-slate-800">
+                    Attach demand requisition PDF or screenshot
+                </p>
+                <p class="text-[11px] text-slate-500 mt-0.5">
+                    PDF, PNG, JPG, WEBP (up to 15 MB) · Click Upload, drag &amp; drop, or press <span class="font-mono font-semibold text-slate-700">Ctrl+V</span> anywhere on this page.
+                </p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+            <label for="demand-attachment-input"
+                   class="min-h-[44px] w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 text-xs font-bold cursor-pointer transition shadow-2xs active:scale-95">
+                <svg class="w-4 h-4 text-brand-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                </svg>
+                <span>Upload Attachment</span>
+            </label>
+            <input type="file" id="demand-attachment-input" name="demand_attachments"
+                   accept=".pdf,application/pdf,image/png,image/jpeg,image/webp,image/gif"
+                   class="sr-only">
+        </div>
+    </div>
+
+    <!-- Live Preview List (Selected / Pasted Files) -->
+    <div id="demand-preview-list" class="mt-3 space-y-2 hidden"></div>
+    <p id="demand-paste-toast" class="mt-2 text-xs font-semibold text-emerald-700 hidden"></p>
+    <p id="demand-error-msg" class="mt-2 text-xs font-semibold text-rose-600 hidden"></p>
+</div>
+
+<script>
+(function () {
+    const section = document.getElementById('demand-attachment-section');
+    const input = document.getElementById('demand-attachment-input');
+    const dropzone = document.getElementById('demand-dropzone');
+    const previewList = document.getElementById('demand-preview-list');
+    const toastEl = document.getElementById('demand-paste-toast');
+    const errorEl = document.getElementById('demand-error-msg');
+    if (!section || !input || !dropzone || !previewList) return;
+
+    const MAX_FILES = parseInt(section.dataset.maxFiles || '1', 10) || 1;
+    const MAX_BYTES = 15 * 1024 * 1024;
+    const ALLOWED_EXTS = ['pdf', 'png', 'jpg', 'jpeg', 'webp', 'gif'];
+    let selectedFiles = [];
+
+    function formatBytes(bytes) {
+        if (bytes < 1024) return bytes + ' B';
+        if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+        return (bytes / (1024 * 1024)).toFixed(2) + ' MB';
+    }
+
+    function showError(msg) {
+        if (!errorEl) return;
+        errorEl.textContent = msg;
+        errorEl.classList.remove('hidden');
+        setTimeout(() => errorEl.classList.add('hidden'), 5000);
+    }
+
+    function showToast(msg) {
+        if (!toastEl) return;
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        setTimeout(() => toastEl.classList.add('hidden'), 3500);
+    }
+
+    function isValidFile(file) {
+        if (!file) return false;
+        if (file.size > MAX_BYTES) {
+            showError('File "' + file.name + '" exceeds the 15 MB limit.');
+            return false;
+        }
+        const type = (file.type || '').toLowerCase();
+        const ext = (file.name || '').split('.').pop().toLowerCase();
+        if (type === 'application/pdf' || type.startsWith('image/') || ALLOWED_EXTS.includes(ext)) {
+            return true;
+        }
+        showError('Unsupported file type. Please upload a PDF or image (PNG, JPG, WEBP).');
+        return false;
+    }
+
+    function syncFileInput() {
+        const dt = new DataTransfer();
+        selectedFiles.forEach(f => dt.items.add(f));
+        input.files = dt.files;
+    }
+
+    function renderPreviews() {
+        previewList.innerHTML = '';
+        if (selectedFiles.length === 0) {
+            previewList.classList.add('hidden');
+            return;
+        }
+        previewList.classList.remove('hidden');
+
+        selectedFiles.forEach((file, idx) => {
+            const card = document.createElement('div');
+            card.className = 'flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-white border border-slate-200 shadow-2xs';
+
+            const left = document.createElement('div');
+            left.className = 'flex items-center gap-3 min-w-0';
+
+            if ((file.type || '').startsWith('image/')) {
+                const img = document.createElement('img');
+                img.className = 'w-12 h-12 rounded-lg object-cover border border-slate-200 shrink-0 bg-slate-50';
+                img.alt = file.name;
+                const objUrl = URL.createObjectURL(file);
+                img.src = objUrl;
+                img.onload = () => URL.revokeObjectURL(objUrl);
+                left.appendChild(img);
+            } else {
+                const badge = document.createElement('div');
+                badge.className = 'w-12 h-12 rounded-lg bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-700 font-mono text-xs font-bold shrink-0';
+                badge.textContent = 'PDF';
+                left.appendChild(badge);
+            }
+
+            const info = document.createElement('div');
+            info.className = 'min-w-0';
+            const nameEl = document.createElement('div');
+            nameEl.className = 'text-xs font-semibold text-slate-900 truncate';
+            nameEl.textContent = file.name;
+            const metaEl = document.createElement('div');
+            metaEl.className = 'text-[11px] text-slate-500 mt-0.5';
+            metaEl.textContent = formatBytes(file.size) + ' · Ready to attach';
+            info.appendChild(nameEl);
+            info.appendChild(metaEl);
+            left.appendChild(info);
+
+            const rmBtn = document.createElement('button');
+            rmBtn.type = 'button';
+            rmBtn.className = 'min-h-[36px] px-2.5 py-1.5 rounded-lg text-xs font-semibold text-slate-500 hover:text-rose-700 hover:bg-rose-50 transition shrink-0 cursor-pointer';
+            rmBtn.innerHTML = 'Remove &times;';
+            rmBtn.addEventListener('click', () => {
+                selectedFiles.splice(idx, 1);
+                syncFileInput();
+                renderPreviews();
+            });
+
+            card.appendChild(left);
+            card.appendChild(rmBtn);
+            previewList.appendChild(card);
+        });
+    }
+
+    function addFiles(fileList, sourceLabel) {
+        const incoming = Array.from(fileList || []).filter(isValidFile);
+        if (!incoming.length) return;
+        if (MAX_FILES === 1) {
+            selectedFiles = [incoming[0]];
+        } else {
+            selectedFiles = selectedFiles.concat(incoming).slice(0, MAX_FILES);
+        }
+        syncFileInput();
+        renderPreviews();
+        if (sourceLabel === 'paste') {
+            showToast('Screenshot pasted and attached (' + selectedFiles[selectedFiles.length - 1].name + ').');
+        }
+    }
+
+    input.addEventListener('change', () => {
+        if (input.files && input.files.length) {
+            addFiles(input.files, 'upload');
+        }
+    });
+
+    // Drag & drop support
+    ['dragenter', 'dragover'].forEach(evt => {
+        dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropzone.classList.add('border-brand-500', 'bg-brand-50/40');
+        });
+    });
+    ['dragleave', 'drop'].forEach(evt => {
+        dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('border-brand-500', 'bg-brand-50/40');
+        });
+    });
+    dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
+            addFiles(e.dataTransfer.files, 'drop');
+        }
+    });
+
+    // Global Ctrl+V / Cmd+V clipboard paste for screenshots & images
+    document.addEventListener('paste', (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        const pastedImages = [];
+        for (let i = 0; i < items.length; i++) {
+            const item = items[i];
+            if (item.kind === 'file' && (item.type.startsWith('image/') || item.type === 'application/pdf')) {
+                const blob = item.getAsFile();
+                if (blob) {
+                    const ext = item.type === 'application/pdf' ? 'pdf' : (item.type.split('/')[1] || 'png').replace('jpeg', 'jpg');
+                    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+                    const namedFile = new File([blob], 'pasted-demand-' + stamp + '.' + ext, { type: item.type });
+                    pastedImages.push(namedFile);
+                }
+            }
+        }
+        if (pastedImages.length > 0) {
+            e.preventDefault();
+            addFiles(pastedImages, 'paste');
+        }
+    });
+
+    window.markExistingAttachmentRemoved = function (btn, attId) {
+        const itemEl = btn.closest('.existing-demand-item');
+        if (itemEl) itemEl.remove();
+        const form = section.closest('form');
+        if (form && attId) {
+            const hidden = document.createElement('input');
+            hidden.type = 'hidden';
+            hidden.name = 'remove_demand_attachment_id';
+            hidden.value = attId;
+            form.appendChild(hidden);
+        }
+    };
+})();
+</script>
