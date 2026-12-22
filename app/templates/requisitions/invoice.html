@@ -79,6 +79,58 @@
 
             <!-- LINE ITEMS TABLE -->
             <div class="mb-8">
+                {% if cumulative_rows %}
+                <table class="w-full text-xs sm:text-sm">
+                    <thead>
+                        <tr class="border-b-2 border-slate-300 text-[10px] sm:text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+                            <th class="pb-3 text-left pr-2">Item</th>
+                            <th class="pb-3 text-center px-1.5">Ordered</th>
+                            <th class="pb-3 text-center px-1.5 text-emerald-700">Received</th>
+                            <th class="pb-3 text-center px-1.5 text-amber-700">Pending</th>
+                            <th class="pb-3 text-center px-1.5 text-rose-700">Rejected</th>
+                            <th class="pb-3 text-right px-1.5">Unit Rate (BDT)</th>
+                            <th class="pb-3 text-right pl-1.5">Accepted Total (BDT)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for li in cumulative_rows %}
+                        <tr class="border-b border-slate-100">
+                            <td class="py-3.5 pr-2">
+                                <p class="font-semibold text-slate-900">{{ li.name }}</p>
+                                {% if li.rejection_reason %}
+                                <p class="text-[11px] text-rose-700 mt-0.5">{{ li.rejection_reason }}</p>
+                                {% endif %}
+                            </td>
+                            <td class="py-3.5 text-center font-mono text-slate-800 px-1.5">{{ li.ordered_qty | qty_format }}</td>
+                            <td class="py-3.5 text-center font-mono font-bold text-emerald-700 px-1.5">{{ li.received_qty | qty_format }}</td>
+                            <td class="py-3.5 text-center font-mono font-bold text-amber-700 px-1.5">{{ li.pending_qty | qty_format }}</td>
+                            <td class="py-3.5 text-center font-mono font-bold text-rose-700 px-1.5">{{ li.rejected_qty | qty_format }}</td>
+                            <td class="py-3.5 text-right font-mono text-slate-700 px-1.5 whitespace-nowrap">{{ li.unit_price | money_inr }}</td>
+                            <td class="py-3.5 text-right font-mono font-bold text-slate-900 pl-1.5 whitespace-nowrap">BDT {{ li.line_total | money_inr }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <td colspan="6" class="pt-4 text-right text-sm font-bold text-slate-700 pr-4">Cumulative Accepted Payable (BDT):</td>
+                            <td class="pt-4 text-right text-xl font-black font-mono text-brand-700 whitespace-nowrap">
+                                BDT {{ cumulative_grand_total | money_inr }}
+                            </td>
+                        </tr>
+                        <tr>
+                            <td colspan="7" class="pt-3 pb-1">
+                                <div class="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2.5 text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                                    <span class="text-slate-500 font-bold uppercase text-[10px] tracking-wider">Amount in Words:</span>
+                                    <span class="font-bold text-slate-900 sm:text-right">{{ cumulative_grand_total | in_words }}</span>
+                                </div>
+                                <p class="text-[11px] text-slate-500 mt-1.5">
+                                    Payable reflects QC-accepted quantities only. Pending ({{ cum_pending | qty_format }} units) and rejected ({{ cum_rejected | qty_format }} units) are excluded from payment.
+                                </p>
+                            </td>
+                        </tr>
+                    </tfoot>
+                </table>
+                {% else %}
                 <table class="w-full">
                     <thead>
                         <tr class="border-b-2 border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
@@ -169,7 +221,44 @@
                         {% endif %}
                     </tfoot>
                 </table>
+                {% endif %}
             </div>
+
+            {% if receiving_batches %}
+            <!-- CHRONOLOGICAL SHIPMENT BATCHES -->
+            <div class="mb-6 border border-slate-200 rounded-xl overflow-hidden">
+                <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
+                    <p class="text-[11px] font-bold text-slate-600 uppercase tracking-wider">Shipment Batches (Chronological)</p>
+                    <span class="text-[11px] font-mono font-bold text-slate-700">{{ receiving_batches | length }} batch{{ 'es' if receiving_batches | length != 1 else '' }}</span>
+                </div>
+                <table class="w-full text-xs">
+                    <thead>
+                        <tr class="bg-slate-50/60 border-b border-slate-100 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+                            <th class="px-3 py-2 text-left">Batch</th>
+                            <th class="px-3 py-2 text-left">Challan No</th>
+                            <th class="px-3 py-2 text-left">Date (BST)</th>
+                            <th class="px-3 py-2 text-center text-emerald-700">Received</th>
+                            <th class="px-3 py-2 text-center text-amber-700">Pending After</th>
+                            <th class="px-3 py-2 text-center text-rose-700">Rejected</th>
+                            <th class="px-3 py-2 text-left">Receiver</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                        {% for batch in receiving_batches %}
+                        <tr>
+                            <td class="px-3 py-2 font-mono font-bold text-slate-900">#{{ batch.batch_number }}</td>
+                            <td class="px-3 py-2 font-mono text-slate-700">{{ batch.challan_number }}</td>
+                            <td class="px-3 py-2 text-slate-600 whitespace-nowrap">{{ batch.received_at | format_date_bst('%b %d, %Y') if batch.received_at else '—' }}</td>
+                            <td class="px-3 py-2 text-center font-mono font-bold text-emerald-700">{{ batch.total_received | qty_format }}</td>
+                            <td class="px-3 py-2 text-center font-mono font-semibold text-amber-700">{{ batch.total_pending | qty_format }}</td>
+                            <td class="px-3 py-2 text-center font-mono font-bold text-rose-700">{{ batch.total_rejected | qty_format }}</td>
+                            <td class="px-3 py-2 text-slate-600">{{ batch.receiver_name }}</td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% endif %}
 
             <!-- QUOTE DETAILS -->
             {% if winning_quotation and winning_quotation.form_data %}
@@ -212,7 +301,11 @@
                     </div>
                     {% else %}
                     <svg class="w-5 h-5 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                    {% if cumulative_rows and cum_pending > 0 %}
+                    <p class="text-sm font-bold text-amber-800">Quality Control: PARTIAL RECEIPT ({{ cum_pending | qty_format }} pending)</p>
+                    {% else %}
                     <p class="text-sm font-bold text-amber-800">Quality Control: PENDING</p>
+                    {% endif %}
                     {% endif %}
                 </div>
             </div>

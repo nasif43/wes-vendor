@@ -322,6 +322,14 @@ async def test_chronological_partial_receiving_three_batches_and_rating(async_db
                 assert "Record Next Shipment (40 pending)" in detail_b1.text
                 assert "Shipment Batches" in detail_b1.text
 
+                # Printable HTML /challan matches cumulative batch numbers (payable = 10 * 100 = 1,000)
+                challan_b1 = await client.get(f"/requisitions/{req.id}/challan")
+                assert challan_b1.status_code == 200
+                assert "Cumulative Accepted Payable (BDT):" in challan_b1.text
+                assert "BDT 1,000" in challan_b1.text
+                assert "PARTIAL RECEIPT (40 pending)" in challan_b1.text
+                assert "CH-B1" in challan_b1.text
+
                 # ── Batch 2: Receive 25, reject 2 (crushed corners) -> 13 pending
                 res2 = await client.post(
                     f"/requisitions/{req.id}/receive",
@@ -444,6 +452,14 @@ async def test_chronological_partial_receiving_three_batches_and_rating(async_db
                 assert float(rating.received_qty) == 48.0
                 assert float(rating.rejected_qty) == 2.0
                 assert float(rating.defect_rate_pct) == pytest.approx(4.0, abs=0.01)
+
+                # Final printable /challan reflects all 3 batches & accepted payable = 48 * 100 = 4,800
+                challan_final = await client.get(f"/requisitions/{req.id}/challan")
+                assert challan_final.status_code == 200
+                assert "BDT 4,800" in challan_final.text
+                assert "Quality Control: PASSED" in challan_final.text
+                for ref in ("CH-B1", "CH-B2", "CH-B3"):
+                    assert ref in challan_final.text
     finally:
         app.dependency_overrides.clear()
 

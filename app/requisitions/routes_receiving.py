@@ -73,6 +73,54 @@ async def _load_base_items(db: AsyncSession, req: Requisition) -> list[dict]:
     return items
 
 
+def _aggregate_cumulative_lines(all_ri_rows: list[ReceivedItem]) -> tuple[list[dict], float, float, float, float]:
+    """Aggregate ReceivedItem rows across all batches into cumulative Challan line items."""
+    cumulative_by_idx: dict[int, dict] = {}
+    for r in all_ri_rows:
+        idx = int(r.item_index or 0)
+        entry = cumulative_by_idx.setdefault(idx, {
+            "name": r.item_name,
+            "ordered_qty": float(r.ordered_qty or 0),
+            "received_qty": 0.0,
+            "rejected_qty": 0.0,
+            "unit_price": float(r.unit_price or 0),
+            "reasons": [],
+        })
+        if float(r.ordered_qty or 0) > entry["ordered_qty"]:
+            entry["ordered_qty"] = float(r.ordered_qty or 0)
+        if float(r.unit_price or 0) > 0:
+            entry["unit_price"] = float(r.unit_price or 0)
+        entry["received_qty"] += float(r.received_qty or 0)
+        entry["rejected_qty"] += float(r.rejected_qty or 0)
+        if r.rejection_reason:
+            entry["reasons"].append(f"B{int(r.batch_number or 1)}: {r.rejection_reason}")
+
+    line_items: list[dict] = []
+    grand_total = 0.0
+    total_received = 0.0
+    total_rejected = 0.0
+    total_pending = 0.0
+    for idx in sorted(cumulative_by_idx.keys()):
+        e = cumulative_by_idx[idx]
+        pending_cum = max(0.0, e["ordered_qty"] - e["received_qty"] - e["rejected_qty"])
+        line_total = e["received_qty"] * e["unit_price"]
+        grand_total += line_total
+        total_received += e["received_qty"]
+        total_rejected += e["rejected_qty"]
+        total_pending += pending_cum
+        line_items.append({
+            "name": e["name"],
+            "ordered_qty": e["ordered_qty"],
+            "received_qty": e["received_qty"],
+            "pending_qty": pending_cum,
+            "rejected_qty": e["rejected_qty"],
+            "unit_price": e["unit_price"],
+            "line_total": line_total,
+            "rejection_reason": "; ".join(e["reasons"]),
+        })
+    return line_items, grand_total, total_received, total_rejected, total_pending
+
+
 async def summarize_receiving_history(
     db: AsyncSession,
     req: Requisition,
@@ -434,49 +482,9 @@ async def receive_requisition_submit(
     )
     all_ri_rows = all_ri_res.scalars().all()
 
-    cumulative_by_idx: dict[int, dict] = {}
-    for r in all_ri_rows:
-        idx = int(r.item_index or 0)
-        entry = cumulative_by_idx.setdefault(idx, {
-            "name": r.item_name,
-            "ordered_qty": float(r.ordered_qty or 0),
-            "received_qty": 0.0,
-            "rejected_qty": 0.0,
-            "unit_price": float(r.unit_price or 0),
-            "reasons": [],
-        })
-        if float(r.ordered_qty or 0) > entry["ordered_qty"]:
-            entry["ordered_qty"] = float(r.ordered_qty or 0)
-        if float(r.unit_price or 0) > 0:
-            entry["unit_price"] = float(r.unit_price or 0)
-        entry["received_qty"] += float(r.received_qty or 0)
-        entry["rejected_qty"] += float(r.rejected_qty or 0)
-        if r.rejection_reason:
-            entry["reasons"].append(f"B{int(r.batch_number or 1)}: {r.rejection_reason}")
-
-    invoice_line_items = []
-    grand_total = 0.0
-    total_rejected_cum = 0.0
-    total_received_cum = 0.0
-    total_pending_cum = 0.0
-    for idx in sorted(cumulative_by_idx.keys()):
-        e = cumulative_by_idx[idx]
-        pending_cum = max(0.0, e["ordered_qty"] - e["received_qty"] - e["rejected_qty"])
-        line_total = e["received_qty"] * e["unit_price"]
-        grand_total += line_total
-        total_received_cum += e["received_qty"]
-        total_rejected_cum += e["rejected_qty"]
-        total_pending_cum += pending_cum
-        invoice_line_items.append({
-            "name": e["name"],
-            "ordered_qty": e["ordered_qty"],
-            "received_qty": e["received_qty"],
-            "pending_qty": pending_cum,
-            "rejected_qty": e["rejected_qty"],
-            "unit_price": e["unit_price"],
-            "line_total": line_total,
-            "rejection_reason": "; ".join(e["reasons"]),
-        })
+    invoice_line_items, grand_total, total_received_cum, total_rejected_cum, total_pending_cum = (
+        _aggregate_cumulative_lines(all_ri_rows)
+    )
 
     # Close work order(s) & record cumulative supplier rating when QC is marked complete
     if all_wos and qc_done:
@@ -726,6 +734,17 @@ async def generate_invoice(
         if winning_link:
             winning_quotation = winning_link.quotation
 
+    all_ri_res = await db.execute(
+        select(ReceivedItem)
+        .where(ReceivedItem.requisition_id == req_id)
+        .order_by(ReceivedItem.batch_number.asc(), ReceivedItem.received_at.asc(), ReceivedItem.id.asc())
+    )
+    all_ri_rows = all_ri_res.scalars().all()
+    cumulative_rows, cumulative_grand_total, cum_received, cum_rejected, cum_pending = (
+        _aggregate_cumulative_lines(all_ri_rows)
+    )
+    _, receiving_batches, _, receiving_totals = await summarize_receiving_history(db, req)
+
     return templates.TemplateResponse(
         request,
         "requisitions/invoice.html",
@@ -734,5 +753,12 @@ async def generate_invoice(
             "req": req,
             "decision": decision,
             "winning_quotation": winning_quotation,
+            "cumulative_rows": cumulative_rows,
+            "cumulative_grand_total": cumulative_grand_total,
+            "cum_received": cum_received,
+            "cum_rejected": cum_rejected,
+            "cum_pending": cum_pending,
+            "receiving_batches": receiving_batches,
+            "receiving_totals": receiving_totals,
         },
     )
