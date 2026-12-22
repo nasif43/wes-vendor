@@ -258,12 +258,11 @@ async def receive_requisition_submit(
             .order_by(WorkOrder.issued_at.desc())
         )
         all_wos = wo_res.scalars().all()
-        non_draft_wos = [w for w in all_wos if w.status != "draft"]
-        wo = non_draft_wos[0] if non_draft_wos else None
-        if non_draft_wos and qc_done:
+        wo = all_wos[0] if all_wos else None
+        if all_wos and qc_done:
             from datetime import timezone
             completed_ts = datetime.now(timezone.utc)
-            for active_wo in non_draft_wos:
+            for active_wo in all_wos:
                 if active_wo.status != "closed":
                     active_wo.delivery_completed_at = completed_ts
                     active_wo.status = "closed"

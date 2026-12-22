@@ -42,7 +42,9 @@ async def upload_file(
         os.makedirs(os.path.dirname(full_path), exist_ok=True)
         with open(full_path, "wb") as f:
             f.write(data)
-        return f"{settings.app_url}/uploads/{path}"
+        # Return root-relative URL so stored DB links work across prod, staging, and local
+        # even when APP_URL is unset or behind a reverse proxy.
+        return f"/uploads/{path}"
     except Exception as e:
         logger.error("File upload failed [%s]: %s", path, e)
         return None
@@ -50,4 +52,5 @@ async def upload_file(
 
 def get_public_url(bucket: str, path: str) -> str:
     settings = get_settings()
-    return f"{settings.app_url}/uploads/{path}"
+    base = (settings.app_url or "").rstrip("/")
+    return f"{base}/uploads/{path}" if base else f"/uploads/{path}"

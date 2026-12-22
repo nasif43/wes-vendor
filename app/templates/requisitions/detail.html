@@ -845,41 +845,29 @@
                         <div class="flex flex-wrap items-center gap-2 pt-2 md:pt-0 border-t border-slate-100 md:border-0">
                             {% set issued_wo = work_order_by_link.get(link.id) if work_order_by_link else none %}
                             {% if issued_wo %}
-                            <a href="/work-orders/{{ issued_wo.id }}" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold {% if issued_wo.status == 'draft' %}bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300{% else %}bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200{% endif %} transition">
+                            <a href="/work-orders/{{ issued_wo.id }}" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span>{% if issued_wo.status == 'draft' %}Draft {{ issued_wo.reference_code }}{% else %}{{ issued_wo.reference_code }}{% endif %}</span>
+                                <span>{{ issued_wo.reference_code }}</span>
                             </a>
                             <a href="/work-orders/{{ issued_wo.id }}/pdf" target="_blank" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition" title="Download Work Order PDF">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span>{% if issued_wo.status == 'draft' %}Draft PDF{% else %}PO PDF{% endif %}</span>
+                                <span>PO PDF</span>
                             </a>
                             {% endif %}
 
                             {% set vendor_has_wo = work_order_by_vendor.get(link.vendor_id) if work_order_by_vendor is defined and work_order_by_vendor else issued_wo %}
-                            {% set vendor_has_issued_wo = vendor_has_wo and vendor_has_wo.status != 'draft' %}
                             {% set is_active_link = (link.id in active_link_ids) if active_link_ids is defined else true %}
-                            {% if req_status_str == 'awarded' and (user.is_procurement or user.role == 'admin') and not vendor_has_issued_wo and is_active_link and (link.is_shortlisted or (decision and decision.winning_vendor_id == link.vendor_id)) %}
-                            <form method="post" action="/work-orders/issue/{{ req.id }}/{{ link.id }}" class="flex flex-wrap items-center gap-1.5">
-                                {% if letterheads %}
-                                <select name="letterhead_slot" aria-label="Work Order letterhead" class="min-h-[44px] text-xs border border-slate-300 rounded-xl px-2.5 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-                                    {% for slot, name in letterheads.items() %}
-                                    <option value="{{ slot }}" {% if (vendor_has_wo and vendor_has_wo.letterhead_slot == slot) or (not vendor_has_wo and active_letterhead_slot is defined and active_letterhead_slot == slot) %}selected{% endif %}>{{ name }}</option>
-                                    {% endfor %}
-                                </select>
-                                {% endif %}
-                                <button type="button"
-                                        onclick="const sel=this.form.querySelector('select[name=letterhead_slot]');const s=sel?encodeURIComponent(sel.value):'';window.open('/work-orders/preview/{{ req.id }}/{{ link.id }}?letterhead_slot='+s,'_blank');"
-                                        class="min-h-[44px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-2 rounded-xl text-xs font-bold transition"
-                                        title="Preview PO PDF with selected letterhead (nothing sent)">
-                                    Preview PDF
-                                </button>
-                                <button type="submit" formaction="/work-orders/draft/{{ req.id }}/{{ link.id }}"
-                                        class="min-h-[44px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 px-3 py-2 rounded-xl text-xs font-bold transition"
-                                        title="Save as Draft Work Order (no email or SMS sent)">
-                                    Save Draft
-                                </button>
-                                <button type="submit" class="min-h-[44px] bg-brand-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-brand-700 transition">Issue WO</button>
-                            </form>
+                            {% if req_status_str == 'awarded' and (user.is_procurement or user.role == 'admin') and not vendor_has_wo and is_active_link and (link.is_shortlisted or (decision and decision.winning_vendor_id == link.vendor_id)) %}
+                            <button type="button"
+                                    onclick="openIssueWoModal(this)"
+                                    data-req-id="{{ req.id }}"
+                                    data-rv-id="{{ link.id }}"
+                                    data-vendor-name="{{ link.vendor.company_name }}"
+                                    data-req-ref="{{ req.reference_code }}"
+                                    class="min-h-[44px] inline-flex items-center gap-1.5 bg-brand-600 text-white px-4 py-2 rounded-xl text-xs font-bold hover:bg-brand-700 transition active:scale-95">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                Issue WO
+                            </button>
                             {% endif %}
 
                             {% set link_is_submitted = link.is_submitted %}
@@ -929,8 +917,251 @@
     </div>
 </div>
 
+<!-- ISSUE WORK ORDER CONFIRMATION MODAL (native <dialog>, zero draft DB rows) -->
+<style>
+dialog#issue-wo-modal {
+    opacity: 0;
+    transition-property: opacity, transform, display, overlay;
+    transition-duration: 0.24s;
+    transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+    transition-behavior: allow-discrete;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    max-width: 34rem;
+    width: calc(100% - 2rem);
+    margin: auto;
+}
+dialog#issue-wo-modal:modal {
+    overscroll-behavior: contain;
+}
+dialog#issue-wo-modal::backdrop {
+    background-color: rgba(15, 23, 42, 0);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    transition-property: background-color, display, overlay;
+    transition-duration: 0.24s;
+    transition-timing-function: ease-out;
+    transition-behavior: allow-discrete;
+}
+:is(dialog#issue-wo-modal[open]):where(:not([data-closing])) {
+    opacity: 1;
+}
+@starting-style {
+    :is(dialog#issue-wo-modal[open]):where(:not([data-closing])) {
+        opacity: 0;
+    }
+}
+@media (prefers-reduced-motion: no-preference) {
+    dialog#issue-wo-modal {
+        transform: scale(0.96) translateY(8px);
+    }
+    :is(dialog#issue-wo-modal[open]):where(:not([data-closing])) {
+        transform: scale(1) translateY(0);
+    }
+    @starting-style {
+        :is(dialog#issue-wo-modal[open]):where(:not([data-closing])) {
+            transform: scale(0.96) translateY(8px);
+        }
+    }
+}
+:is(dialog#issue-wo-modal[open]):where(:not([data-closing]))::backdrop {
+    background-color: rgba(15, 23, 42, 0.55);
+}
+@starting-style {
+    :is(dialog#issue-wo-modal[open]):where(:not([data-closing]))::backdrop {
+        background-color: rgba(15, 23, 42, 0);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    dialog#issue-wo-modal,
+    dialog#issue-wo-modal::backdrop {
+        transition-duration: 0.1s;
+    }
+}
+</style>
+
+<dialog id="issue-wo-modal" closedby="any" aria-labelledby="issue-wo-modal-title" class="no-print">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
+        <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-start justify-between gap-3">
+            <div class="min-w-0">
+                <h1 id="issue-wo-modal-title" class="text-base font-bold text-slate-900">Issue Work Order</h1>
+                <p id="issue-wo-modal-subtitle" class="text-xs text-slate-600 mt-0.5 truncate">Choose a letterhead pad, preview the PDF, then send.</p>
+            </div>
+            <button type="button" onclick="closeIssueWoModal()" aria-label="Close modal"
+                    class="w-9 h-9 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 transition flex items-center justify-center shrink-0">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M6 18L18 6M6 6l12 12"/></svg>
+            </button>
+        </div>
+
+        <form id="issue-wo-form" method="post" action="" class="p-5 space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-5 gap-4 items-start">
+                <div class="sm:col-span-3 space-y-3">
+                    <div>
+                        <label for="issue-wo-letterhead-select" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                            Company Letterhead
+                        </label>
+                        <select id="issue-wo-letterhead-select" name="letterhead_slot" autofocus onchange="updateIssueWoPreviewThumb()"
+                                class="w-full min-h-[44px] bg-white border border-slate-300 rounded-xl px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500">
+                            {% if letterheads %}
+                            {% for slot, name in letterheads.items() %}
+                            <option value="{{ slot }}" {% if active_letterhead_slot is defined and active_letterhead_slot == slot %}selected{% endif %}>{{ name }}</option>
+                            {% endfor %}
+                            {% endif %}
+                            <option value="none">Plain A4 (Pre-printed Pad)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="issue-wo-notes" class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                            Special Notes <span class="text-slate-400 font-normal normal-case">(optional)</span>
+                        </label>
+                        <textarea id="issue-wo-notes" name="notes" rows="3" placeholder="Delivery instructions or special conditions included in the PO..."
+                                  class="w-full px-3 py-2 bg-slate-50 border border-slate-300 rounded-xl text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 focus:border-brand-500 resize-y"></textarea>
+                    </div>
+                </div>
+
+                <!-- Selected Pad Live Thumbnail -->
+                <div class="sm:col-span-2 flex flex-col items-center">
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5 self-start sm:self-center">Selected Pad</span>
+                    <div class="w-full max-w-[140px] aspect-[210/297] rounded-lg border border-slate-300 bg-slate-100 overflow-hidden flex items-center justify-center shadow-2xs">
+                        <img id="issue-wo-thumb-img" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E" alt="Selected letterhead preview" class="w-full h-full object-contain bg-white hidden">
+                        <span id="issue-wo-thumb-plain" class="text-[11px] font-semibold text-slate-500 text-center px-2 hidden">Plain A4<br>(No background)</span>
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-[11px] text-slate-600 leading-relaxed">
+                <strong>Step 1:</strong> Click <strong>Preview PDF</strong> to inspect the exact PO on your chosen letterhead in a new tab (nothing is saved or sent). <strong>Step 2:</strong> Click <strong>Send Work Order</strong> to finalize and notify the supplier.
+            </div>
+
+            <div class="flex flex-col-reverse sm:flex-row sm:items-center justify-end gap-2 pt-2 border-t border-slate-200">
+                <button type="button" onclick="closeIssueWoModal()"
+                        class="min-h-[44px] px-4 py-2 rounded-xl bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 text-xs font-bold transition">
+                    Cancel
+                </button>
+                <button type="button" onclick="previewIssueWoPdf()"
+                        class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-900 border border-slate-300 text-xs font-bold transition">
+                    <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                    Preview PDF
+                </button>
+                <button type="submit"
+                        class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition shadow-xs">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+                    Send Work Order
+                </button>
+            </div>
+        </form>
+    </div>
+</dialog>
+
 <!-- SCRIPT: INLINE WORKSHEET EDITING, TAB NAVIGATION, LIVE TOTALS -->
 <script>
+const LETTERHEAD_URLS = {{ (letterhead_urls if letterhead_urls is defined else {}) | tojson }};
+let _woPreviewBase = '';
+let _supportsDisplayTransitionCache;
+
+function _canTransitionDisplay() {
+    if (_supportsDisplayTransitionCache !== undefined) return _supportsDisplayTransitionCache;
+    if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) return false;
+    const probe = document.createElement('div');
+    probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+    document.body.appendChild(probe);
+    getComputedStyle(probe).display;
+    probe.style.display = 'none';
+    _supportsDisplayTransitionCache = getComputedStyle(probe).display === 'block';
+    probe.remove();
+    return _supportsDisplayTransitionCache;
+}
+
+function _supportsTopLayerExit() {
+    return Boolean(window.CSS?.supports?.('overlay', 'auto') && _canTransitionDisplay());
+}
+
+async function closeIssueWoModal() {
+    const dialog = document.getElementById('issue-wo-modal');
+    if (!dialog || !dialog.open) return;
+    if (!_supportsTopLayerExit()) {
+        dialog.setAttribute('data-closing', '');
+        const anims = dialog.getAnimations({ subtree: true });
+        if (anims.length > 0) {
+            await Promise.race([
+                Promise.allSettled(anims.map(a => a.finished)),
+                new Promise(r => setTimeout(r, 400)),
+            ]);
+        }
+        if (!dialog.hasAttribute('data-closing')) return;
+        dialog.removeAttribute('data-closing');
+    }
+    dialog.close();
+}
+
+function updateIssueWoPreviewThumb() {
+    const sel = document.getElementById('issue-wo-letterhead-select');
+    const img = document.getElementById('issue-wo-thumb-img');
+    const plain = document.getElementById('issue-wo-thumb-plain');
+    if (!sel || !img || !plain) return;
+    const url = LETTERHEAD_URLS[sel.value];
+    if (url) {
+        img.src = url;
+        img.classList.remove('hidden');
+        plain.classList.add('hidden');
+    } else {
+        img.classList.add('hidden');
+        plain.classList.remove('hidden');
+    }
+}
+
+function openIssueWoModal(btn) {
+    const dialog = document.getElementById('issue-wo-modal');
+    const form = document.getElementById('issue-wo-form');
+    const subtitle = document.getElementById('issue-wo-modal-subtitle');
+    if (!dialog || !form) return;
+
+    const reqId = btn.dataset.reqId;
+    const rvId = btn.dataset.rvId;
+    const vendorName = btn.dataset.vendorName || 'Supplier';
+    const reqRef = btn.dataset.reqRef || '';
+
+    form.action = `/work-orders/issue/${reqId}/${rvId}`;
+    _woPreviewBase = `/work-orders/preview/${reqId}/${rvId}`;
+    if (subtitle) {
+        subtitle.textContent = `${vendorName}${reqRef ? ' · ' + reqRef : ''} — preview before sending.`;
+    }
+    updateIssueWoPreviewThumb();
+    dialog.showModal();
+}
+
+function previewIssueWoPdf() {
+    if (!_woPreviewBase) return;
+    const sel = document.getElementById('issue-wo-letterhead-select');
+    const notesEl = document.getElementById('issue-wo-notes');
+    const params = new URLSearchParams();
+    if (sel && sel.value) params.set('letterhead_slot', sel.value);
+    if (notesEl && notesEl.value.trim()) params.set('notes', notesEl.value.trim());
+    window.open(`${_woPreviewBase}?${params.toString()}`, '_blank', 'noopener');
+}
+
+(function wireIssueWoDialog() {
+    const dialog = document.getElementById('issue-wo-modal');
+    if (!dialog) return;
+    dialog.addEventListener('close', () => { dialog.returnValue = ''; });
+    dialog.addEventListener('cancel', (e) => {
+        if (!_supportsTopLayerExit()) {
+            e.preventDefault();
+            closeIssueWoModal();
+        }
+    });
+    // Light-dismiss fallback for browsers without closedby="any" (e.g. Safari)
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+        const outside = (e) => {
+            const r = dialog.getBoundingClientRect();
+            return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+        };
+        let pressedOutside = false;
+        dialog.addEventListener('pointerdown', (e) => { pressedOutside = outside(e); });
+        dialog.addEventListener('pointerup', (e) => { if (pressedOutside && outside(e)) closeIssueWoModal(); });
+    }
+})();
 let isEditing = false;
 
 function toggleEditMode(enable) {

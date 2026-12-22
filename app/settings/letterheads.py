@@ -194,6 +194,10 @@ async def resolve_letterhead(
     catalog = await get_all_letterheads(db)
     clean_slot = slot.strip() if isinstance(slot, str) else ""
 
+    # Explicit opt-out for printing onto physical pre-printed company pads
+    if clean_slot.lower() in ("none", "plain"):
+        return "none", None, 18.0, 18.0
+
     if clean_slot and clean_slot in catalog:
         entry = catalog[clean_slot]
         return entry["key"], entry["url"], float(entry["top_mm"]), float(entry["bottom_mm"])

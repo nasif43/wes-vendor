@@ -591,9 +591,11 @@ async def view_requisition(
         await db.commit()
         return RedirectResponse(url="/requisitions?error=Permission+denied", status_code=303)
 
-    # Fetch built-in official company letterheads + custom uploaded slots
-    from app.settings.letterheads import get_active_letterhead_key, get_letterhead_choices
-    letterheads = await get_letterhead_choices(db)
+    # Fetch built-in official company letterheads + custom uploaded slots (for Issue WO modal)
+    from app.settings.letterheads import get_active_letterhead_key, get_all_letterheads
+    all_letterheads = await get_all_letterheads(db)
+    letterheads = {k: v["name"] for k, v in all_letterheads.items()}
+    letterhead_urls = {k: v["url"] for k, v in all_letterheads.items()}
     active_letterhead_slot = await get_active_letterhead_key(db)
 
     from app.decisions.models import Decision
@@ -627,6 +629,7 @@ async def view_requisition(
             "user": user,
             "req": req,
             "letterheads": letterheads,
+            "letterhead_urls": letterhead_urls,
             "active_letterhead_slot": active_letterhead_slot,
             "decision": decision,
             "work_orders": work_orders,

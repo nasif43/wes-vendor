@@ -598,10 +598,7 @@ async def vendor_work_order_pdf(
 
     wo_res = await db.execute(
         select(WorkOrder)
-        .where(
-            WorkOrder.requisition_vendor_id == link.id,
-            WorkOrder.status != "draft",
-        )
+        .where(WorkOrder.requisition_vendor_id == link.id)
         .order_by(WorkOrder.issued_at.desc())
     )
     wo = wo_res.scalars().first()

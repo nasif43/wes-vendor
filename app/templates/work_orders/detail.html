@@ -66,40 +66,6 @@
         </div>
     </div>
 
-    {% if wo.status == 'draft' %}
-    <div class="no-print mb-6 bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-        <div>
-            <p class="text-xs font-bold uppercase tracking-wider text-amber-900">Draft Work Order — Not Sent to Supplier</p>
-            <p class="text-xs text-amber-800 mt-0.5">Switch the company letterhead to inspect the generated PO PDF before issuing. No email or SMS has been sent.</p>
-        </div>
-        {% if user and (user.is_procurement or user.role == 'admin') %}
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <form method="post" action="/work-orders/{{ wo.id }}/letterhead" class="flex items-center gap-2">
-                <select name="letterhead_slot" class="min-h-[40px] bg-white border border-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-800">
-                    {% for slot, name in letterheads.items() %}
-                    <option value="{{ slot }}" {% if selected_letterhead_slot == slot %}selected{% endif %}>{{ name }}</option>
-                    {% endfor %}
-                </select>
-                <button type="submit" class="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
-                    Save Letterhead
-                </button>
-            </form>
-            <form method="post" action="/work-orders/{{ wo.id }}/issue" onsubmit="return confirm('Issue this Work Order and send email/SMS to supplier?')">
-                <input type="hidden" name="letterhead_slot" value="{{ selected_letterhead_slot or '' }}">
-                <button type="submit" class="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition">
-                    Issue &amp; Send
-                </button>
-            </form>
-            <form method="post" action="/work-orders/{{ wo.id }}/delete" onsubmit="return confirm('Delete this draft work order?')">
-                <button type="submit" class="min-h-[40px] px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold transition">
-                    Delete Draft
-                </button>
-            </form>
-        </div>
-        {% endif %}
-    </div>
-    {% endif %}
-
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- Details Card -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden p-6">

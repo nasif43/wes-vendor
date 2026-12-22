@@ -1,7 +1,8 @@
 """
 Work Order routes.
 - Procurement issues work orders to winning suppliers (manual 2-step flow)
-- Supports Draft Work Orders & read-only PO PDF previews across all official company letterheads
+- Supports ephemeral read-only PO PDF previews across all official company letterheads
+  (confirm letterhead via modal -> Preview PDF in new tab -> Send Work Order)
 - Management can view work orders
 - Work order PDF generated on issuance with selected or active default letterhead
 """
@@ -9,6 +10,7 @@ import logging
 import os
 import uuid as _uuid
 from datetime import UTC, datetime
+from types import SimpleNamespace
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
@@ -20,7 +22,6 @@ from app.database import get_db
 from app.dependencies import get_current_user
 from app.settings.letterheads import (
     get_active_letterhead_key,
-    get_all_letterheads,
     get_letterhead_choices,
     get_letterhead_display_name,
     resolve_letterhead,
@@ -86,12 +87,10 @@ async def preview_sample_work_order_pdf(
     user: UserProfile = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Render a read-only sample Draft PO PDF on any official letterhead for visual inspection.
+    """Render an ephemeral sample PO PDF on any official letterhead for visual inspection.
 
     Zero DB writes, zero emails, zero SMS.
     """
-    from types import SimpleNamespace
-
     resolved_key, letterhead_url, top_mm, bottom_mm = await resolve_letterhead(db, letterhead_slot)
 
     sample_req = SimpleNamespace(
@@ -166,14 +165,14 @@ async def preview_work_order_pdf(
     req_id: str,
     rv_id: str,
     letterhead_slot: str | None = None,
+    notes: str | None = None,
     user: UserProfile = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Read-only preview of a real Work Order PDF on the chosen letterhead before issuing.
+    """Ephemeral read-only preview of a real Work Order PDF on the chosen letterhead.
 
-    Does NOT create a DB record, change requisition status, or send any email/SMS.
+    Zero DB writes, zero status changes, zero emails, zero SMS.
     """
-    from types import SimpleNamespace
     from app.requisitions.models import Requisition, RequisitionVendor
 
     if not (user.is_procurement or user.has_management_authority or user.role == UserRole.ADMIN):
@@ -198,16 +197,21 @@ async def preview_work_order_pdf(
         raise HTTPException(status_code=403, detail="Quotation pricing is hidden until award is finalized")
 
     resolved_key, letterhead_url, top_mm, bottom_mm = await resolve_letterhead(db, letterhead_slot)
+    clean_notes = notes.strip() if isinstance(notes, str) and notes.strip() else None
+    quote_data = dict(rv.quotation.form_data) if (rv.quotation and rv.quotation.form_data) else None
+    if clean_notes and quote_data is not None:
+        quote_data["notes"] = clean_notes
+
     proxy = SimpleNamespace(
-        id="draft000",
+        id="preview0",
         reference_code=f"WO-{req.id[:8].upper()}",
         issued_at=datetime.now(UTC),
         status="draft",
-        notes=None,
+        notes=clean_notes,
         requisition=req,
         vendor=rv.vendor,
         requisition_vendor=rv,
-        _quotation_data=(rv.quotation.form_data if rv.quotation and rv.quotation.form_data else None),
+        _quotation_data=quote_data,
     )
 
     pdf_bytes = await generate_work_order_pdf(proxy, letterhead_url, top_mm=top_mm, bottom_mm=bottom_mm)
@@ -218,130 +222,10 @@ async def preview_work_order_pdf(
         content=pdf_bytes,
         media_type="application/pdf",
         headers={
-            "Content-Disposition": f'inline; filename="Draft_PO_{req.id[:8].upper()}_{resolved_key or "plain"}.pdf"',
+            "Content-Disposition": f'inline; filename="Preview_PO_{req.id[:8].upper()}_{resolved_key or "plain"}.pdf"',
             "Cache-Control": "no-store",
         },
     )
-
-
-@router.post("/draft/{req_id}/{rv_id}")
-async def save_draft_work_order(
-    req_id: str,
-    rv_id: str,
-    notes: str = Form(""),
-    letterhead_slot: str = Form(None),
-    user: UserProfile = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Save a Draft Work Order locally for review & letterhead verification.
-
-    Does NOT transition the requisition, and sends ZERO emails or SMS.
-    """
-    from app.audit.service import log_action
-    from app.requisitions.models import Requisition, RequisitionStatus, RequisitionVendor
-
-    if not (user.is_procurement or user.role == UserRole.ADMIN):
-        return RedirectResponse(
-            url=f"/requisitions/{req_id}?error=Only+Procurement+can+create+draft+work+orders",
-            status_code=303,
-        )
-
-    req = (await db.execute(select(Requisition).where(Requisition.id == req_id))).scalar_one_or_none()
-    if not req:
-        return RedirectResponse(url="/requisitions", status_code=303)
-    if not (user.can_see_all_requisitions or req.created_by == user.id):
-        return RedirectResponse(url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303)
-    if req.status in (RequisitionStatus.CANCELLED, RequisitionStatus.REJECTED, RequisitionStatus.CLOSED):
-        return RedirectResponse(
-            url=f"/requisitions/{req_id}?error=Cannot+draft+work+order+on+a+{req.status.value}+requisition",
-            status_code=303,
-        )
-
-    rv = (await db.execute(select(RequisitionVendor).where(RequisitionVendor.id == rv_id))).scalar_one_or_none()
-    if not rv or rv.requisition_id != req_id:
-        return RedirectResponse(url=f"/requisitions/{req_id}?error=Supplier+link+not+found", status_code=303)
-
-    from app.decisions.models import Decision
-    decision = (await db.execute(select(Decision).where(Decision.requisition_id == req_id))).scalar_one_or_none()
-    if not decision or decision.winning_vendor_id != rv.vendor_id:
-        return RedirectResponse(
-            url=f"/requisitions/{req_id}?error=Work+orders+can+only+be+drafted+for+selected+award+winners",
-            status_code=303,
-        )
-
-    # Reject if already issued
-    issued_existing = (
-        await db.execute(
-            select(WorkOrder).where(
-                WorkOrder.requisition_id == req_id,
-                WorkOrder.vendor_id == rv.vendor_id,
-                WorkOrder.status != "draft",
-            )
-        )
-    ).scalars().first()
-    if issued_existing:
-        return RedirectResponse(
-            url=f"/requisitions/{req_id}?error=Work+order+already+issued+for+this+supplier",
-            status_code=303,
-        )
-
-    resolved_key, letterhead_url, top_mm, bottom_mm = await resolve_letterhead(db, letterhead_slot)
-
-    # Reuse existing draft for same supplier if present
-    wo = (
-        await db.execute(
-            select(WorkOrder).where(
-                WorkOrder.requisition_id == req_id,
-                WorkOrder.vendor_id == rv.vendor_id,
-                WorkOrder.status == "draft",
-            )
-        )
-    ).scalars().first()
-
-    if wo:
-        wo.letterhead_slot = resolved_key
-        wo.requisition_vendor_id = rv_id
-        wo.notes = notes or wo.notes
-        wo.pdf_url = None
-    else:
-        wo = WorkOrder(
-            requisition_id=req_id,
-            vendor_id=rv.vendor_id,
-            requisition_vendor_id=rv_id,
-            issued_by=user.id,
-            issued_at=datetime.now(UTC),
-            letterhead_slot=resolved_key,
-            notes=notes or None,
-            status="draft",
-        )
-        db.add(wo)
-        await db.flush()
-
-    if rv.quotation and rv.quotation.form_data:
-        wo._quotation_data = rv.quotation.form_data
-
-    try:
-        pdf_bytes = await generate_work_order_pdf(wo, letterhead_url, top_mm=top_mm, bottom_mm=bottom_mm)
-        if pdf_bytes:
-            from app.storage import BUCKET_NAME, upload_file
-            remote_path = f"work_orders/{wo.id}/draft_{_uuid.uuid4()}.pdf"
-            url = await upload_file(BUCKET_NAME, remote_path, pdf_bytes, "application/pdf")
-            if url:
-                wo.pdf_url = url
-    except Exception:
-        logger.exception("Failed to render draft work order PDF for WO %s", wo.id)
-
-    await log_action(
-        db,
-        actor=user,
-        action="WORK_ORDER_DRAFT_SAVED",
-        entity_type="work_order",
-        entity_id=wo.id,
-        entity_label=f"Draft WO for {rv.vendor.company_name if rv.vendor else rv.vendor_id}",
-        notes=f"Draft saved with letterhead '{resolved_key or 'plain'}' (no email/SMS sent).",
-    )
-    await db.commit()
-    return RedirectResponse(url=f"/work-orders/{wo.id}?success=Draft+work+order+saved+(no+email+or+SMS+sent)", status_code=303)
 
 
 @router.post("/issue/{req_id}/{rv_id}")
@@ -356,9 +240,9 @@ async def issue_work_order(
 ):
     """Issue a work order for a winning supplier (requisition_vendor link).
 
-    Called by Procurement after management selects winner.
-    Promotes an existing draft WO if present, generates final PDF with the
-    selected or active default letterhead, and emails/SMSs it to the supplier.
+    Called by Procurement after management selects winner and confirms the chosen
+    letterhead inside the Issue Work Order modal. Generates the final PDF and
+    emails/SMSs it to the supplier.
     """
     if not (user.is_procurement or user.role == UserRole.ADMIN):
         return RedirectResponse(
@@ -396,12 +280,11 @@ async def issue_work_order(
             status_code=303,
         )
 
-    # Check if a NON-draft WO already issued for this supplier on this requisition (covers v1 + v2 links)
+    # Check if WO already issued for this supplier on this requisition (covers v1 + v2 links)
     existing = await db.execute(
         select(WorkOrder).where(
-            WorkOrder.status != "draft",
             (WorkOrder.requisition_vendor_id == rv_id)
-            | ((WorkOrder.requisition_id == req_id) & (WorkOrder.vendor_id == rv.vendor_id)),
+            | ((WorkOrder.requisition_id == req_id) & (WorkOrder.vendor_id == rv.vendor_id))
         )
     )
     if existing.scalars().first():
@@ -410,51 +293,31 @@ async def issue_work_order(
             status_code=303,
         )
 
-    # Check for existing draft to promote instead of creating a duplicate row
-    draft_wo = (
-        await db.execute(
-            select(WorkOrder).where(
-                WorkOrder.requisition_id == req_id,
-                WorkOrder.vendor_id == rv.vendor_id,
-                WorkOrder.status == "draft",
-            )
-        )
-    ).scalars().first()
+    # Resolve selected letterhead (supports 'none' for pre-printed pads, or active default fallback)
+    resolved_key, letterhead_url, top_mm, bottom_mm = await resolve_letterhead(db, letterhead_slot)
+    clean_notes = notes.strip() if isinstance(notes, str) and notes.strip() else None
 
-    # Resolve selected letterhead (or fall back to active_letterhead / Wener Trading Co.)
-    slot_input = letterhead_slot or (draft_wo.letterhead_slot if draft_wo else None)
-    resolved_key, letterhead_url, top_mm, bottom_mm = await resolve_letterhead(db, slot_input)
-
-    now_utc = datetime.now(UTC)
-    if draft_wo:
-        wo = draft_wo
-        wo.requisition_vendor_id = rv_id
-        wo.issued_by = user.id
-        wo.issued_at = now_utc
-        wo.delivery_started_at = now_utc
-        wo.letterhead_slot = resolved_key
-        if notes:
-            wo.notes = notes
-        wo.status = "issued"
-    else:
-        wo = WorkOrder(
-            requisition_id=req_id,
-            vendor_id=rv.vendor_id,
-            requisition_vendor_id=rv_id,
-            issued_by=user.id,
-            issued_at=now_utc,
-            delivery_started_at=now_utc,
-            letterhead_slot=resolved_key,
-            notes=notes or None,
-            status="issued",
-        )
-        db.add(wo)
+    wo = WorkOrder(
+        requisition_id=req_id,
+        vendor_id=rv.vendor_id,
+        requisition_vendor_id=rv_id,
+        issued_by=user.id,
+        issued_at=datetime.now(UTC),
+        delivery_started_at=datetime.now(UTC),
+        letterhead_slot=resolved_key,
+        notes=clean_notes,
+        status="issued",
+    )
+    db.add(wo)
     await db.flush()
 
     if rv and rv.quotation and rv.quotation.form_data:
-        wo._quotation_data = rv.quotation.form_data
+        qd = dict(rv.quotation.form_data)
+        if clean_notes:
+            qd["notes"] = clean_notes
+        wo._quotation_data = qd
 
-    # Generate final official PDF (no draft banner because status == 'issued')
+    # Generate final official PDF (no preview banner because status == 'issued')
     pdf_bytes = None
     try:
         pdf_bytes = await generate_work_order_pdf(wo, letterhead_url, top_mm=top_mm, bottom_mm=bottom_mm)
@@ -552,89 +415,6 @@ async def view_work_order(
             "letterhead_label": letterhead_label,
         },
     )
-
-
-@router.post("/{wo_id}/letterhead")
-async def update_draft_work_order_letterhead(
-    wo_id: str,
-    letterhead_slot: str = Form(""),
-    notes: str = Form(None),
-    user: UserProfile = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Switch the letterhead (and optional notes) on a draft work order and regenerate its preview PDF."""
-    if not (user.is_procurement or user.role == UserRole.ADMIN):
-        return RedirectResponse(url=f"/work-orders/{wo_id}?error=Permission+denied", status_code=303)
-
-    wo = (await db.execute(select(WorkOrder).where(WorkOrder.id == wo_id))).scalar_one_or_none()
-    if not wo:
-        return RedirectResponse(url="/work-orders", status_code=303)
-    if wo.status != "draft":
-        return RedirectResponse(url=f"/work-orders/{wo_id}?error=Only+draft+work+orders+can+be+modified", status_code=303)
-
-    resolved_key, letterhead_url, top_mm, bottom_mm = await resolve_letterhead(db, letterhead_slot)
-    wo.letterhead_slot = resolved_key
-    if notes is not None:
-        wo.notes = notes.strip() or None
-
-    try:
-        pdf_bytes = await generate_work_order_pdf(wo, letterhead_url, top_mm=top_mm, bottom_mm=bottom_mm)
-        if pdf_bytes:
-            from app.storage import BUCKET_NAME, upload_file
-            remote_path = f"work_orders/{wo.id}/draft_{_uuid.uuid4()}.pdf"
-            url = await upload_file(BUCKET_NAME, remote_path, pdf_bytes, "application/pdf")
-            if url:
-                wo.pdf_url = url
-    except Exception:
-        logger.exception("Failed to regenerate draft PDF for WO %s", wo.id)
-
-    await db.commit()
-    return RedirectResponse(url=f"/work-orders/{wo.id}?success=Draft+letterhead+updated", status_code=303)
-
-
-@router.post("/{wo_id}/issue")
-async def issue_existing_draft_work_order(
-    request: Request,
-    wo_id: str,
-    letterhead_slot: str = Form(None),
-    user: UserProfile = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Promote an existing draft WorkOrder directly to issued."""
-    wo = (await db.execute(select(WorkOrder).where(WorkOrder.id == wo_id))).scalar_one_or_none()
-    if not wo:
-        return RedirectResponse(url="/work-orders", status_code=303)
-    return await issue_work_order(
-        request=request,
-        req_id=wo.requisition_id,
-        rv_id=wo.requisition_vendor_id,
-        notes=wo.notes or "",
-        letterhead_slot=letterhead_slot or wo.letterhead_slot,
-        user=user,
-        db=db,
-    )
-
-
-@router.post("/{wo_id}/delete")
-async def delete_draft_work_order(
-    wo_id: str,
-    user: UserProfile = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    """Delete an unissued draft WorkOrder."""
-    if not (user.is_procurement or user.role == UserRole.ADMIN):
-        return RedirectResponse(url=f"/work-orders/{wo_id}?error=Permission+denied", status_code=303)
-
-    wo = (await db.execute(select(WorkOrder).where(WorkOrder.id == wo_id))).scalar_one_or_none()
-    if not wo:
-        return RedirectResponse(url="/work-orders", status_code=303)
-    if wo.status != "draft":
-        return RedirectResponse(url=f"/work-orders/{wo_id}?error=Issued+work+orders+cannot+be+deleted", status_code=303)
-
-    req_id = wo.requisition_id
-    await db.delete(wo)
-    await db.commit()
-    return RedirectResponse(url=f"/requisitions/{req_id}?success=Draft+work+order+deleted", status_code=303)
 
 
 @router.get("/{wo_id}/pdf")

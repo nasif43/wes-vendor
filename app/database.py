@@ -251,14 +251,50 @@ async def init_db() -> None:
                 if not col_exists("work_orders", col):
                     await conn.execute(text(f"ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS {col} {defn}"))
 
-            # ── Widen work_orders.letterhead_slot for named company pad keys ─────────
+            # ── Widen work_orders.letterhead_slot only when needed (avoids lock on restart)
             try:
-                await conn.execute(text("""
-                    ALTER TABLE work_orders
-                    ALTER COLUMN letterhead_slot TYPE VARCHAR(50)
+                len_res = await conn.execute(text("""
+                    SELECT character_maximum_length
+                    FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND table_name = 'work_orders'
+                      AND column_name = 'letterhead_slot'
                 """))
+                cur_len = len_res.scalar_one_or_none()
+                if cur_len is not None and cur_len < 50:
+                    await conn.execute(text("""
+                        ALTER TABLE work_orders
+                        ALTER COLUMN letterhead_slot TYPE VARCHAR(50)
+                    """))
             except Exception as e:
                 logger.warning("work_orders.letterhead_slot widen skipped: %s", e)
+
+            # ── Rewrite legacy localhost upload URLs to root-relative /uploads/... ──
+            for tbl, col in [
+                ("quotations", "image_url"),
+                ("work_orders", "pdf_url"),
+                ("requisitions", "delivery_image_url"),
+                ("requisitions", "invoice_url"),
+                ("vendors", "image_url"),
+                ("decisions", "work_order_url"),
+            ]:
+                try:
+                    await conn.execute(text(f"""
+                        UPDATE {tbl}
+                        SET {col} = regexp_replace({col}, '^https?://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/uploads/', '/uploads/')
+                        WHERE {col} ~ '^https?://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/uploads/'
+                    """))
+                except Exception as e:
+                    logger.warning("URL normalization skipped on %s.%s: %s", tbl, col, e)
+            try:
+                await conn.execute(text("""
+                    UPDATE system_settings
+                    SET value = regexp_replace(value, '^https?://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/uploads/', '/uploads/')
+                    WHERE key LIKE 'letterhead_%'
+                      AND value ~ '^https?://(localhost|127\\.0\\.0\\.1)(:[0-9]+)?/uploads/'
+                """))
+            except Exception as e:
+                logger.warning("URL normalization skipped on system_settings: %s", e)
 
             # ── Self-heal desynced status rows (idempotent) ──────────────────────────
             # 1. Repair requisition_vendors stuck in 'pending' despite having a quotation row.
@@ -482,3 +518,20 @@ async def init_db() -> None:
                     await conn.execute(text(heal_sql))
                 except Exception as e:
                     logger.warning("SQLite startup self-heal/index skipped: %s", e)
+
+            for tbl, col in [
+                ("quotations", "image_url"),
+                ("work_orders", "pdf_url"),
+                ("requisitions", "delivery_image_url"),
+                ("requisitions", "invoice_url"),
+                ("vendors", "image_url"),
+                ("decisions", "work_order_url"),
+            ]:
+                try:
+                    await conn.execute(text(f"""
+                        UPDATE {tbl}
+                        SET {col} = replace(replace({col}, 'http://localhost:8000/uploads/', '/uploads/'), 'http://127.0.0.1:8000/uploads/', '/uploads/')
+                        WHERE {col} LIKE 'http://localhost:8000/uploads/%' OR {col} LIKE 'http://127.0.0.1:8000/uploads/%'
+                    """))
+                except Exception as e:
+                    logger.warning("SQLite URL normalization skipped on %s.%s: %s", tbl, col, e)

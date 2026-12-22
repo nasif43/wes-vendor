@@ -427,9 +427,10 @@ async def build_submission_confirmation(
     requisition_ref: str = "",
     for_user=None,
 ) -> dict:
-    cc = await resolve_cc_emails(for_user=for_user)
+    # Strictly supplier-only receipt: NEVER CC internal procurement/management here.
+    # Internal notifications (blind-safe for procurement, priced copy for management)
+    # are dispatched separately by build_submission_notification().
     salutation = _format_supplier_salutation(vendor_name, company_name, contact_person)
-    cc_box = _format_recipient_cc_box(to, vendor_name, company_name, contact_person) if cc else ""
     footer = _email_footer()
     prefix = f"[{requisition_ref}] " if requisition_ref else ""
 
@@ -437,7 +438,6 @@ async def build_submission_confirmation(
     terms_html = supplier_terms_email_html()
 
     html = f"""
-    {cc_box}
     <h2>Quotation Received</h2>
     <p>{salutation}</p>
     <p>Thank you for submitting your quotation for <strong>{requisition_title}</strong>. We have received it successfully and will review it shortly.</p>
@@ -457,7 +457,7 @@ async def build_submission_confirmation(
             "content": list(pdf_bytes),
             "content_type": "application/pdf"
         }]
-    return _apply_cc(payload, cc)
+    return payload
 
 
 async def build_work_order_email(

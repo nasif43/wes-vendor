@@ -88,6 +88,11 @@ async def test_resolve_letterhead_fallback_to_active_setting(async_db):
     assert key3 == "temco"
     assert url3 == "/static/letterheads/temco.png"
 
+    # Explicit 'none' renders plain A4 for printing onto physical pre-printed pads
+    key4, url4, _, _ = await resolve_letterhead(async_db, "none")
+    assert key4 == "none"
+    assert url4 is None
+
     choices = await get_letterhead_choices(async_db)
     assert "wener_trading" in choices and "gemco" in choices and "temco" in choices
 
@@ -118,7 +123,10 @@ async def test_generate_work_order_pdf_with_builtin_letterheads_and_draft_banner
 
 
 @pytest.mark.asyncio
-async def test_draft_work_order_flow_preview_and_vendor_block(async_db):
+async def test_ephemeral_preview_modal_blind_guard_and_storage_relative_url(async_db):
+    from app.storage import upload_file
+    import tempfile
+
     admin = UserProfile(
         id=str(uuid.uuid4()),
         email="admin-lh@wenerbd.com",
@@ -129,6 +137,15 @@ async def test_draft_work_order_flow_preview_and_vendor_block(async_db):
         can_view_all_requisitions=True,
         is_management=True,
         can_access_settings=True,
+    )
+    proc_exec = UserProfile(
+        id=str(uuid.uuid4()),
+        email="exec-lh@wenerbd.com",
+        username="exec_lh",
+        full_name="Exec LH",
+        role=UserRole.PROCUREMENT,
+        can_view_quotations=False,
+        can_view_all_requisitions=True,
     )
     vendor = Vendor(
         id=str(uuid.uuid4()),
@@ -143,7 +160,7 @@ async def test_draft_work_order_flow_preview_and_vendor_block(async_db):
         quantity=500,
         unit="Pcs",
         status=RequisitionStatus.AWARDED,
-        created_by=admin.id,
+        created_by=proc_exec.id,
     )
     rv = RequisitionVendor(
         id=str(uuid.uuid4()),
@@ -166,8 +183,15 @@ async def test_draft_work_order_flow_preview_and_vendor_block(async_db):
         decided_by=admin.id,
         management_approved=True,
     )
-    async_db.add_all([admin, vendor, req, rv, q, dec])
+    async_db.add_all([admin, proc_exec, vendor, req, rv, q, dec])
     await async_db.commit()
+
+    # Storage helper must return root-relative /uploads/... (never hardcoded localhost:8000)
+    with tempfile.TemporaryDirectory() as tmp:
+        with patch("app.storage.get_settings") as mock_cfg:
+            mock_cfg.return_value = SimpleNamespace(upload_dir=tmp, app_url="http://localhost:8000")
+            saved_url = await upload_file("", "letterheads/test.png", b"png-bytes", "image/png")
+            assert saved_url == "/uploads/letterheads/test.png"
 
     async def override_db():
         yield async_db
@@ -186,46 +210,37 @@ async def test_draft_work_order_flow_preview_and_vendor_block(async_db):
                 assert r_sample.headers["content-type"] == "application/pdf"
                 assert r_sample.content.startswith(b"%PDF")
 
-                # 2. Real PO preview works without writing DB rows
-                r_prev = await client.get(f"/work-orders/preview/{req.id}/{rv.id}?letterhead_slot=temco")
+                # 2. Ephemeral preview with pad + notes writes ZERO DB rows and sends ZERO email
+                r_prev = await client.get(
+                    f"/work-orders/preview/{req.id}/{rv.id}",
+                    params={"letterhead_slot": "temco", "notes": "Deliver before noon"},
+                )
                 assert r_prev.status_code == 200
                 assert r_prev.content.startswith(b"%PDF")
                 assert (await async_db.execute(select(WorkOrder))).scalars().all() == []
-
-                # 3. Save draft WO creates status='draft', keeps req AWARDED, sends ZERO email
-                r_draft = await client.post(
-                    f"/work-orders/draft/{req.id}/{rv.id}",
-                    data={"letterhead_slot": "wener_electric_mart"},
-                    follow_redirects=False,
-                )
-                assert r_draft.status_code == 303
                 mock_email.assert_not_called()
 
-                wo = (await async_db.execute(select(WorkOrder).where(WorkOrder.requisition_id == req.id))).scalar_one()
-                assert wo.status == "draft"
-                assert wo.letterhead_slot == "wener_electric_mart"
+                # 3. Plain A4 (none) preview works cleanly too
+                r_plain = await client.get(f"/work-orders/preview/{req.id}/{rv.id}?letterhead_slot=none")
+                assert r_plain.status_code == 200
+                assert r_plain.content.startswith(b"%PDF")
 
-                await async_db.refresh(req)
-                assert req.status == RequisitionStatus.AWARDED
+                # 4. Detail page shows native <dialog> Issue WO modal trigger (no persistent draft button)
+                r_det = await client.get(f"/requisitions/{req.id}")
+                assert r_det.status_code == 200
+                assert 'id="issue-wo-modal"' in r_det.text
+                assert "openIssueWoModal(this)" in r_det.text
+                assert "Save Draft" not in r_det.text
 
-                # 4. Vendor token endpoint MUST NOT expose unissued draft WO (and no created_at AttributeError!)
-                r_vendor = await client.get(f"/vendor-quote/{rv.unique_link_token}/work-order.pdf")
-                assert r_vendor.status_code == 404
+                # 5. Persistent draft route removed cleanly
+                r_draft = await client.post(f"/work-orders/draft/{req.id}/{rv.id}")
+                assert r_draft.status_code in (404, 405)
 
-                # 5. Switching letterhead on draft works cleanly
-                r_upd = await client.post(
-                    f"/work-orders/{wo.id}/letterhead",
-                    data={"letterhead_slot": "wener_trading"},
-                    follow_redirects=False,
-                )
-                assert r_upd.status_code == 303
-                await async_db.refresh(wo)
-                assert wo.letterhead_slot == "wener_trading"
-                mock_email.assert_not_called()
-
-                # 6. Deleting draft cleans it up
-                r_del = await client.post(f"/work-orders/{wo.id}/delete", follow_redirects=False)
-                assert r_del.status_code == 303
-                assert (await async_db.execute(select(WorkOrder))).scalars().all() == []
+                # 6. Pre-award blind pricing strictly blocks procurement role from previewing priced PO
+                req.status = RequisitionStatus.IN_PROGRESS
+                await async_db.commit()
+                app.dependency_overrides[get_current_user] = lambda: proc_exec
+                r_blind = await client.get(f"/work-orders/preview/{req.id}/{rv.id}?letterhead_slot=temco")
+                assert r_blind.status_code == 403
     finally:
         app.dependency_overrides.clear()
