@@ -609,6 +609,9 @@ async def view_requisition(
     work_order_by_vendor = {wo.vendor_id: wo for wo in work_orders if wo.vendor_id}
     active_link_ids = {lnk.id for lnk in req.active_vendor_links}
 
+    from app.requisitions.routes_receiving import summarize_receiving_history
+    _, receiving_batches, _, receiving_totals = await summarize_receiving_history(db, req)
+
     # UI status filter order (excludes legacy aliases)
     ui_status_list = [
         RequisitionStatus.DRAFT,
@@ -636,6 +639,8 @@ async def view_requisition(
             "work_order_by_link": work_order_by_link,
             "work_order_by_vendor": work_order_by_vendor,
             "active_link_ids": active_link_ids,
+            "receiving_batches": receiving_batches,
+            "receiving_totals": receiving_totals,
             "return_view": return_view,
         },
     )
@@ -679,55 +684,13 @@ async def cancel_requisition(
         notes=f"Cancelled by {user.full_name}. Reason: {reason or 'No reason given'}",
     )
 
-    # Cancel all pending links and notify suppliers (email + SMS)
-    from app.email.resend import build_cancellation_notification, send_batch
-    from app.sms.rml import build_cancellation_notification_sms, send_sms_batch
-    email_params = []
-    sms_params = []
-    req_ref = req.reference_code if hasattr(req, "reference_code") else ""
+    # Deactivate all pending unsubmitted links (suppliers are intentionally NOT notified on cancellation)
     if req.vendor_links:
         for link in req.vendor_links:
             if link.status == 'pending' and not link.is_submitted:
                 link.status = 'cancelled'
-                if link.vendor:
-                    if link.vendor.contact_email:
-                        email_params.append(
-                            await build_cancellation_notification(
-                                to=link.vendor.contact_email,
-                                supplier_name=link.vendor.contact_person or link.vendor.company_name,
-                                requisition_title=req.title,
-                                company_name=link.vendor.company_name,
-                                contact_person=link.vendor.contact_person,
-                                requisition_ref=req_ref,
-                                for_user=req.creator or user,
-                            )
-                        )
-                    sms_params.extend(
-                        await build_cancellation_notification_sms(
-                            to_phone=link.vendor.phone,
-                            supplier_name=link.vendor.contact_person or link.vendor.company_name,
-                            requisition_title=req.title,
-                            company_name=link.vendor.company_name,
-                            contact_person=link.vendor.contact_person,
-                            requisition_ref=req_ref,
-                            for_user=req.creator or user,
-                        )
-                    )
     await db.flush()
     await db.commit()
-    
-    if email_params:
-        try:
-            await send_batch(email_params)
-        except Exception as e:
-            import logging
-            logging.getLogger(__name__).error("Failed to send cancellation emails: %s", e)
-    if sms_params:
-        try:
-            await send_sms_batch(sms_params)
-        except Exception as e:
-            import logging
-            logging.getLogger(__name__).warning("Failed to send cancellation SMS: %s", e)
     return RedirectResponse(url=f"/requisitions/{req_id}?success=Requisition+cancelled", status_code=303)
 
 
@@ -759,55 +722,13 @@ async def reject_requisition(
         notes=f"Rejected by {user.full_name}. Reason: {reason or 'No reason given'}",
     )
     
-    # Cancel all pending links and notify suppliers (email + SMS)
-    from app.email.resend import build_cancellation_notification, send_batch
-    from app.sms.rml import build_cancellation_notification_sms, send_sms_batch
-    email_params = []
-    sms_params = []
-    req_ref = req.reference_code if hasattr(req, "reference_code") else ""
+    # Deactivate all pending unsubmitted links (suppliers are intentionally NOT notified on cancellation/rejection)
     if req.vendor_links:
         for link in req.vendor_links:
             if link.status == 'pending' and not link.is_submitted:
                 link.status = 'cancelled'
-                if link.vendor:
-                    if link.vendor.contact_email:
-                        email_params.append(
-                            await build_cancellation_notification(
-                                to=link.vendor.contact_email,
-                                supplier_name=link.vendor.contact_person or link.vendor.company_name,
-                                requisition_title=req.title,
-                                company_name=link.vendor.company_name,
-                                contact_person=link.vendor.contact_person,
-                                requisition_ref=req_ref,
-                                for_user=req.creator or user,
-                            )
-                        )
-                    sms_params.extend(
-                        await build_cancellation_notification_sms(
-                            to_phone=link.vendor.phone,
-                            supplier_name=link.vendor.contact_person or link.vendor.company_name,
-                            requisition_title=req.title,
-                            company_name=link.vendor.company_name,
-                            contact_person=link.vendor.contact_person,
-                            requisition_ref=req_ref,
-                            for_user=req.creator or user,
-                        )
-                    )
     await db.flush()
     await db.commit()
-
-    if email_params:
-        try:
-            await send_batch(email_params)
-        except Exception as e:
-            import logging
-            logging.getLogger(__name__).error("Failed to send rejection cancellation emails: %s", e)
-    if sms_params:
-        try:
-            await send_sms_batch(sms_params)
-        except Exception as e:
-            import logging
-            logging.getLogger(__name__).warning("Failed to send rejection cancellation SMS: %s", e)
     return RedirectResponse(url=f"/requisitions/{req_id}?success=Requisition+rejected", status_code=303)
 
 

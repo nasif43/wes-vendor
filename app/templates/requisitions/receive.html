@@ -1,14 +1,19 @@
 {% extends "base.html" %}
-{% block title %}Receive Items & Generate Accepted Challan — {{ req.title }}{% endblock %}
+{% block title %}Receive Items &amp; Generate Accepted Challan — {{ req.title }}{% endblock %}
 {% block content %}
-<div class="slide-up max-w-5xl mx-auto">
+<div class="slide-up max-w-5xl mx-auto pb-10">
     <div class="flex items-center gap-3 mb-5">
         <a href="/requisitions/{{ req.id }}" class="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl bg-white border border-slate-200 flex items-center justify-center text-slate-500 hover:bg-slate-50 transition shadow-sm shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
         </a>
         <div class="min-w-0 flex-1">
-            <h1 class="text-xl font-bold text-slate-900 truncate">Receive Goods &amp; Accepted Challan</h1>
-            <p class="text-xs text-slate-400 mt-0.5 truncate">{{ req.title }}</p>
+            <div class="flex items-center gap-2 flex-wrap">
+                <h1 class="text-xl font-bold text-slate-900 truncate">Receive Goods &amp; Accepted Challan</h1>
+                <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 text-teal-800 border border-teal-200">
+                    Shipment Batch #{{ next_batch_number or 1 }}
+                </span>
+            </div>
+            <p class="text-xs text-slate-500 mt-0.5 truncate">{{ req.title }} · {{ req.reference_code }}</p>
         </div>
     </div>
 
@@ -19,30 +24,52 @@
     </div>
     {% endif %}
 
-    <form method="post" action="/requisitions/{{ req.id }}/receive" enctype="multipart/form-data" id="receiveForm">
+    {% if receiving_totals and receiving_totals.batch_count > 0 %}
+    <!-- CUMULATIVE ORDER FULFILLMENT SUMMARY -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div class="bg-white rounded-xl border border-slate-200 p-3.5 shadow-2xs">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">Ordered Total</span>
+            <span class="text-lg font-mono font-bold text-slate-900">{{ receiving_totals.ordered | qty_format }}</span>
+        </div>
+        <div class="bg-emerald-50/70 rounded-xl border border-emerald-200 p-3.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800 block">Received (Accepted)</span>
+            <span class="text-lg font-mono font-bold text-emerald-900">{{ receiving_totals.received | qty_format }}</span>
+        </div>
+        <div class="bg-amber-50/70 rounded-xl border border-amber-200 p-3.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800 block">Pending Shipment</span>
+            <span class="text-lg font-mono font-bold text-amber-900">{{ receiving_totals.pending | qty_format }}</span>
+        </div>
+        <div class="bg-rose-50/70 rounded-xl border border-rose-200 p-3.5">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-rose-800 block">Rejected (Defects)</span>
+            <span class="text-lg font-mono font-bold text-rose-900">{{ receiving_totals.rejected | qty_format }}</span>
+        </div>
+    </div>
+    {% endif %}
+
+    <form method="post" action="/requisitions/{{ req.id }}/receive" enctype="multipart/form-data" id="receiveForm" onsubmit="return confirmReceiveSubmit()">
 
         <!-- Challan & Reference Numbers -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 mb-5 shadow-sm">
-            <h2 class="text-sm font-bold text-slate-900 mb-4">Accepted Challan &amp; Reference (চালান ও রেফারেন্স)</h2>
+            <h2 class="text-sm font-bold text-slate-900 mb-4">Batch #{{ next_batch_number or 1 }} Challan &amp; Reference (চালান ও রেফারেন্স)</h2>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
-                    <label class="block text-xs font-semibold text-slate-700 mb-1">Accepted Challan Number *</label>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Challan Number *</label>
                     <input type="text" name="challan_number" id="challan_number" required
                            class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
-                           placeholder="CH-2026-001" oninput="document.getElementById('hidden_invoice_number').value = this.value">
+                           placeholder="CH-2026-00{{ next_batch_number or 1 }}" oninput="document.getElementById('hidden_invoice_number').value = this.value">
                     <input type="hidden" name="invoice_number" id="hidden_invoice_number">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 mb-1">QC Inspection Number</label>
                     <input type="text" name="qc_number"
                            class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
-                           placeholder="QC-001">
+                           placeholder="QC-00{{ next_batch_number or 1 }}">
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-500 mb-1">Receiver Reference Number</label>
                     <input type="text" name="receiver_number"
                            class="w-full min-h-[44px] px-3.5 py-2.5 border border-slate-200 rounded-xl text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-brand-500 font-mono"
-                           placeholder="RCV-001">
+                           placeholder="RCV-00{{ next_batch_number or 1 }}">
                 </div>
             </div>
         </div>
@@ -51,77 +78,99 @@
         <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm mb-5">
             <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
-                    <h2 class="text-sm font-bold text-slate-900">Item Receipt &amp; QC (পণ্য গ্রহণ ও মান যাচাই)</h2>
-                    <p class="text-xs text-slate-500 mt-0.5">Enter the quantity received for each item. Rejected quantity is calculated automatically.</p>
+                    <h2 class="text-sm font-bold text-slate-900">Item Receipt &amp; QC — Batch #{{ next_batch_number or 1 }} (পণ্য গ্রহণ ও মান যাচাই)</h2>
+                    <p class="text-xs text-slate-600 mt-0.5">
+                        Enter units <strong>Received</strong> (accepted) and any damaged units <strong>Rejected</strong> in this batch. Any unreceived balance stays <strong>Pending</strong> for future shipments.
+                    </p>
                 </div>
-                <!-- Mobile horizontal swipe hint -->
                 <span class="inline-flex sm:hidden items-center gap-1 text-[11px] font-semibold text-amber-700 bg-amber-50 px-2 py-1 rounded-lg border border-amber-200 shrink-0 self-start">
                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
                     Swipe table to review QC fields
                 </span>
             </div>
             <div class="overflow-x-auto -mx-4 sm:mx-0 px-4 sm:px-0">
-                <table class="w-full text-sm min-w-[720px]">
+                <table class="w-full text-sm min-w-[880px]">
                     <thead>
-                        <tr class="border-b border-slate-100 text-[11px] font-bold text-slate-400 uppercase tracking-wider bg-slate-50/50">
+                        <tr class="border-b border-slate-100 text-[11px] font-bold text-slate-500 uppercase tracking-wider bg-slate-50/50">
                             <th class="px-4 py-3 text-left">Item</th>
-                            <th class="px-4 py-3 text-center">Ordered</th>
-                            <th class="px-4 py-3 text-center">Received</th>
-                            <th class="px-4 py-3 text-center">Rejected</th>
-                            <th class="px-4 py-3 text-right">Unit Price (৳)</th>
-                            <th class="px-4 py-3 text-right">Line Total (৳)</th>
-                            <th class="px-4 py-3 text-left">Rejection Reason</th>
+                            <th class="px-3 py-3 text-center">Ordered / Open</th>
+                            <th class="px-3 py-3 text-center text-emerald-700">Received</th>
+                            <th class="px-3 py-3 text-center text-amber-700">Pending</th>
+                            <th class="px-3 py-3 text-center text-rose-700">Rejected</th>
+                            <th class="px-3 py-3 text-right">Unit Price (৳)</th>
+                            <th class="px-3 py-3 text-right">Batch Total (৳)</th>
+                            <th class="px-3 py-3 text-left">Rejection Reason</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100" id="itemsBody">
                         {% for item in receive_items %}
+                        {% set rem = item.remaining_qty if item.remaining_qty is defined else item.ordered_qty %}
+                        {% set p_rec = item.prev_received if item.prev_received is defined else 0 %}
+                        {% set p_rej = item.prev_rejected if item.prev_rejected is defined else 0 %}
                         <tr class="hover:bg-slate-50/60 transition">
-                            <input type="hidden" name="item_index[]" value="{{ loop.index0 }}">
+                            <input type="hidden" name="item_index[]" value="{{ item.item_index if item.item_index is defined else loop.index0 }}">
                             <input type="hidden" name="item_name[]" value="{{ item.name }}">
                             <input type="hidden" name="ordered_qty[]" value="{{ item.ordered_qty }}">
-                            <input type="hidden" name="unit_price[]" value="{{ item.unit_price }}" id="price_{{ loop.index0 }}" data-price="{{ item.unit_price }}">
+                            <input type="hidden" name="unit_price[]" value="{{ item.unit_price }}" id="price_{{ loop.index0 }}" data-price="{{ item.unit_price }}" data-remaining="{{ rem }}">
 
                             <td class="px-4 py-3.5">
                                 <p class="font-semibold text-slate-900">{{ item.name }}</p>
                                 {% if item.description %}
                                 <p class="text-xs text-slate-500 mt-0.5">{{ item.description }}</p>
                                 {% endif %}
+                                {% if p_rec > 0 or p_rej > 0 %}
+                                <p class="text-[11px] text-slate-500 mt-1 font-mono">
+                                    Prior: <span class="text-emerald-700 font-semibold">{{ p_rec | qty_format }} rcv</span>{% if p_rej > 0 %} · <span class="text-rose-700 font-semibold">{{ p_rej | qty_format }} rej</span>{% endif %}
+                                </p>
+                                {% endif %}
                             </td>
-                            <td class="px-4 py-3.5 text-center font-mono font-semibold text-slate-700 whitespace-nowrap">
-                                {{ item.ordered_qty | qty_format }}
+                            <td class="px-3 py-3.5 text-center whitespace-nowrap">
+                                <div class="font-mono font-semibold text-slate-900">{{ item.ordered_qty | qty_format }}</div>
+                                {% if rem != item.ordered_qty %}
+                                <div class="text-[11px] font-mono font-bold text-amber-700">{{ rem | qty_format }} open</div>
+                                {% endif %}
                             </td>
-                            <td class="px-4 py-3.5 text-center">
+                            <td class="px-3 py-3.5 text-center">
                                 <input type="number" name="received_qty[]" min="0"
-                                       max="{{ item.ordered_qty }}" step="any"
-                                       value="{{ item.ordered_qty }}"
+                                       max="{{ rem }}" step="any"
+                                       value="{{ rem }}"
                                        inputmode="decimal"
-                                       onchange="calcRow({{ loop.index0 }})"
-                                       oninput="calcRow({{ loop.index0 }})"
-                                       class="w-24 sm:w-28 min-h-[44px] px-2.5 py-2 border border-slate-300 rounded-xl text-base sm:text-sm text-center font-mono focus:outline-none focus:ring-2 focus:ring-brand-500 shadow-sm">
+                                       onchange="calcRow({{ loop.index0 }}, 'received')"
+                                       oninput="calcRow({{ loop.index0 }}, 'received')"
+                                       class="w-24 min-h-[44px] px-2.5 py-2 border border-emerald-300 bg-emerald-50/30 rounded-xl text-base sm:text-sm text-center font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500 shadow-sm">
                             </td>
-                            <td class="px-4 py-3.5 text-center whitespace-nowrap">
-                                <span id="rejected_{{ loop.index0 }}" class="font-mono font-bold text-red-600 text-sm">0</span>
-                                <input type="hidden" name="rejected_qty[]" id="rejected_input_{{ loop.index0 }}" value="0">
+                            <td class="px-3 py-3.5 text-center whitespace-nowrap">
+                                <span id="pending_{{ loop.index0 }}" class="inline-flex items-center justify-center min-w-[40px] px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 font-mono font-bold text-amber-800 text-xs">0</span>
+                                <input type="hidden" name="pending_qty[]" id="pending_input_{{ loop.index0 }}" value="0">
                             </td>
-                            <td class="px-4 py-3.5 text-right font-mono text-slate-700 whitespace-nowrap">
+                            <td class="px-3 py-3.5 text-center">
+                                <input type="number" name="rejected_qty[]" id="rejected_input_{{ loop.index0 }}"
+                                       min="0" max="{{ rem }}" step="any" value="0"
+                                       inputmode="decimal"
+                                       onchange="calcRow({{ loop.index0 }}, 'rejected')"
+                                       oninput="calcRow({{ loop.index0 }}, 'rejected')"
+                                       class="w-20 min-h-[44px] px-2 py-2 border border-rose-200 bg-rose-50/20 rounded-xl text-base sm:text-sm text-center font-mono text-rose-700 font-semibold focus:outline-none focus:ring-2 focus:ring-rose-500 shadow-sm">
+                                <span id="rejected_{{ loop.index0 }}" class="sr-only">0</span>
+                            </td>
+                            <td class="px-3 py-3.5 text-right font-mono text-slate-700 whitespace-nowrap">
                                 {{ item.unit_price | money_inr }}
                             </td>
-                            <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                            <td class="px-3 py-3.5 text-right whitespace-nowrap">
                                 <span id="total_{{ loop.index0 }}" class="font-mono font-bold text-slate-900">
-                                    {{ ((item.ordered_qty|float(0)) * (item.unit_price|float(0))) | money_inr }}
+                                    {{ ((rem|float(0)) * (item.unit_price|float(0))) | money_inr }}
                                 </span>
                             </td>
-                            <td class="px-4 py-3.5">
-                                <input type="text" name="rejection_reason[]" placeholder="Optional"
-                                       class="w-48 sm:w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl text-base sm:text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
+                            <td class="px-3 py-3.5">
+                                <input type="text" name="rejection_reason[]" placeholder="Only if rejected"
+                                       class="w-44 sm:w-full min-h-[44px] px-3 py-2 border border-slate-200 rounded-xl text-base sm:text-xs focus:outline-none focus:ring-2 focus:ring-brand-500">
                             </td>
                         </tr>
                         {% endfor %}
                     </tbody>
                     <tfoot class="border-t-2 border-slate-200 bg-slate-50">
                         <tr>
-                            <td colspan="5" class="px-4 py-3.5 text-right font-bold text-slate-700">Accepted Challan Total:</td>
-                            <td class="px-4 py-3.5 text-right whitespace-nowrap">
+                            <td colspan="6" class="px-4 py-3.5 text-right font-bold text-slate-700">This Batch Accepted Value:</td>
+                            <td class="px-3 py-3.5 text-right whitespace-nowrap">
                                 <span id="grand_total" class="font-bold text-lg text-brand-700 font-mono">0.00</span>
                                 <input type="hidden" name="grand_total" id="grand_total_input" value="0">
                             </td>
@@ -132,14 +181,17 @@
             </div>
         </div>
 
-        <!-- Delivery & Challan Documentation (Mandatory Photo) -->
+        <!-- Delivery & Challan Documentation -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 mb-5 shadow-sm">
             <h2 class="text-sm font-bold text-slate-900 mb-1">Challan &amp; Delivery Documentation</h2>
-            <p class="text-xs text-slate-500 mb-4">Upload the physical delivery Challan and delivery photos for official records.</p>
+            <p class="text-xs text-slate-500 mb-4">Upload the physical delivery Challan and photo for Batch #{{ next_batch_number or 1 }}.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="p-4 bg-slate-50 rounded-xl border border-slate-200">
-                    <label class="block text-xs font-bold text-slate-800 mb-1.5">Delivery Photo <span class="text-red-600 font-bold">* (Mandatory)</span></label>
-                    <input type="file" name="delivery_photo" accept="image/*" capture="environment" required
+                    <label class="block text-xs font-bold text-slate-800 mb-1.5">
+                        Delivery Photo
+                        {% if not req.delivery_image_url %}<span class="text-red-600 font-bold">* (Mandatory)</span>{% else %}<span class="text-slate-500 font-normal">(Optional for subsequent batch)</span>{% endif %}
+                    </label>
+                    <input type="file" name="delivery_photo" accept="image/*" capture="environment" {% if not req.delivery_image_url %}required{% endif %}
                            class="w-full min-h-[44px] text-sm text-slate-600 file:mr-3 file:py-2.5 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-brand-50 file:text-brand-700 hover:file:bg-brand-100 cursor-pointer">
                     <p class="text-[11px] text-slate-400 mt-1.5">Photo of delivered items at premises</p>
                 </div>
@@ -155,11 +207,11 @@
         <!-- QC Confirmation -->
         <div class="bg-white rounded-2xl border border-slate-200 p-5 mb-6 shadow-sm">
             <label class="flex items-center gap-3 cursor-pointer min-h-[44px]">
-                <input type="checkbox" name="qc_done" value="true"
+                <input type="checkbox" name="qc_done" id="qc_done_checkbox" value="true"
                        class="w-5 h-5 rounded text-brand-600 border-slate-300 focus:ring-brand-500">
                 <div>
-                    <p class="text-sm font-bold text-slate-900">Mark as QC Complete</p>
-                    <p class="text-xs text-slate-500 mt-0.5">Check this to finalize the order, generate the Accepted Challan, and close the requisition.</p>
+                    <p class="text-sm font-bold text-slate-900">Mark as QC Complete &amp; Close Order</p>
+                    <p class="text-xs text-slate-500 mt-0.5">Leave unchecked for partial shipments so future batches stay open. Check only when final delivery is finished.</p>
                 </div>
             </label>
         </div>
@@ -171,43 +223,108 @@
                 {% for slot, name in letterheads.items() %}
                 <option value="{{ slot }}" {% if active_letterhead_slot is defined and active_letterhead_slot == slot %}selected{% endif %}>{{ name }}</option>
                 {% endfor %}
+                <option value="none">Plain A4 (Pre-printed Pad)</option>
             </select>
-            <p class="text-xs text-slate-500 mt-1">This letterhead will be applied as the background to the Accepted Challan PDF.</p>
+            <p class="text-xs text-slate-500 mt-1">Applied as the full-bleed background on the generated Accepted Challan PDF.</p>
         </div>
 
         <button type="submit"
                 class="w-full min-h-[48px] bg-brand-600 text-white py-3.5 rounded-2xl text-base sm:text-sm font-bold hover:bg-brand-700 transition shadow-sm active:scale-[0.98]">
-            Submit Receiving Report &amp; Generate Accepted Challan
+            Record Shipment Batch #{{ next_batch_number or 1 }} &amp; Update Accepted Challan
         </button>
     </form>
+
+    {% if batches %}
+    <!-- CHRONOLOGICAL SHIPMENT BATCH HISTORY -->
+    <div class="mt-8 bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+        <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
+            <h2 class="text-sm font-bold text-slate-900">Previous Shipment Batches (Chronological)</h2>
+            <p class="text-xs text-slate-500 mt-0.5">{{ batches | length }} batch{{ 'es' if batches | length != 1 else '' }} recorded so far.</p>
+        </div>
+        <div class="divide-y divide-slate-100">
+            {% for batch in batches %}
+            <div class="p-4 sm:p-5 space-y-2.5">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 rounded-md bg-slate-900 text-white font-mono text-[11px] font-bold">Batch #{{ batch.batch_number }}</span>
+                        <span class="font-mono text-xs font-semibold text-slate-800">{{ batch.challan_number }}</span>
+                        <span class="text-xs text-slate-500">· {{ batch.received_at | format_datetime_bst('%b %d, %Y %I:%M %p BST') if batch.received_at else '' }}</span>
+                        <span class="text-xs text-slate-500">· By {{ batch.receiver_name }}</span>
+                    </div>
+                    <div class="flex items-center gap-2 text-xs">
+                        {% if batch.delivery_image_url %}
+                        <a href="{{ batch.delivery_image_url }}" target="_blank" class="text-brand-600 font-semibold hover:underline">Photo</a>
+                        {% endif %}
+                        {% if batch.challan_url %}
+                        <a href="{{ batch.challan_url }}" target="_blank" class="text-brand-600 font-semibold hover:underline">Challan PDF</a>
+                        {% endif %}
+                    </div>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs border border-slate-200 rounded-lg overflow-hidden">
+                        <thead class="bg-slate-50 text-slate-500 uppercase text-[10px]">
+                            <tr>
+                                <th class="px-3 py-2 text-left">Item</th>
+                                <th class="px-3 py-2 text-center text-emerald-700">Received</th>
+                                <th class="px-3 py-2 text-center text-amber-700">Pending After</th>
+                                <th class="px-3 py-2 text-center text-rose-700">Rejected</th>
+                                <th class="px-3 py-2 text-left">Notes</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            {% for bi in batch["items"] %}
+                            <tr>
+                                <td class="px-3 py-2 font-medium text-slate-800">{{ bi.item_name }}</td>
+                                <td class="px-3 py-2 text-center font-mono font-bold text-emerald-700">{{ bi.received_qty | qty_format }}</td>
+                                <td class="px-3 py-2 text-center font-mono font-semibold text-amber-700">{{ bi.pending_qty | qty_format }}</td>
+                                <td class="px-3 py-2 text-center font-mono font-bold text-rose-700">{{ bi.rejected_qty | qty_format }}</td>
+                                <td class="px-3 py-2 text-slate-600">{{ bi.rejection_reason or '—' }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
 </div>
 
 <script>
-    function calcRow(idx) {
-        const orderedInputs = document.querySelectorAll('[name="ordered_qty[]"]');
+    function calcRow(idx, changedField) {
         const receivedInputs = document.querySelectorAll('[name="received_qty[]"]');
+        const rejectedInputs = document.querySelectorAll('[name="rejected_qty[]"]');
         const priceEls = document.querySelectorAll('[id^="price_"]');
 
-        const ordered = parseFloat(orderedInputs[idx].value) || 0;
-        let received = parseFloat(receivedInputs[idx].value) || 0;
+        const remaining = parseFloat(priceEls[idx].dataset.remaining) || 0;
+        let received = parseFloat(receivedInputs[idx].value);
+        let rejected = parseFloat(rejectedInputs[idx].value);
+        if (isNaN(received) || received < 0) received = 0;
+        if (isNaN(rejected) || rejected < 0) rejected = 0;
 
-        // Clamp received between 0 and ordered
-        if (received < 0) received = 0;
-        if (received > ordered) received = ordered;
-        receivedInputs[idx].value = received;
+        // Keep received + rejected within remaining open quantity (excess stays pending, never negative)
+        if (received + rejected > remaining) {
+            if (changedField === 'rejected') {
+                rejected = Math.max(0, remaining - received);
+                rejectedInputs[idx].value = rejected;
+            } else {
+                received = Math.max(0, remaining - rejected);
+                receivedInputs[idx].value = received;
+            }
+        }
 
-        const rejected = Math.max(0, ordered - received);
+        const pending = Math.max(0, remaining - received - rejected);
         const price = parseFloat(priceEls[idx].dataset.price) || 0;
         const lineTotal = received * price;
 
-        // Update rejected text and hidden input
-        document.getElementById(`rejected_${idx}`).innerText = rejected.toString();
-        document.getElementById(`rejected_input_${idx}`).value = rejected.toString();
-
-        // Update line total text
+        const fmt = (n) => Number.isInteger(n) ? n.toString() : n.toFixed(2).replace(/\.?0+$/, '');
+        document.getElementById(`pending_${idx}`).innerText = fmt(pending);
+        document.getElementById(`pending_input_${idx}`).value = pending.toString();
+        const rejSpan = document.getElementById(`rejected_${idx}`);
+        if (rejSpan) rejSpan.innerText = fmt(rejected);
         document.getElementById(`total_${idx}`).innerText = lineTotal.toFixed(2);
 
-        // Recalculate grand total
         calcGrandTotal();
     }
 
@@ -226,7 +343,19 @@
         document.getElementById("grand_total_input").value = grand.toFixed(2);
     }
 
-    // Run on load
+    function confirmReceiveSubmit() {
+        const qcChecked = document.getElementById("qc_done_checkbox")?.checked;
+        if (!qcChecked) return true;
+        let totalPending = 0;
+        document.querySelectorAll('[name="pending_qty[]"]').forEach(el => {
+            totalPending += parseFloat(el.value) || 0;
+        });
+        if (totalPending > 0) {
+            return confirm(`There are still ${totalPending} pending unit(s) unreceived. Mark QC complete and close this requisition anyway?`);
+        }
+        return true;
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         calcGrandTotal();
     });

@@ -251,6 +251,18 @@ async def init_db() -> None:
                 if not col_exists("work_orders", col):
                     await conn.execute(text(f"ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS {col} {defn}"))
 
+            # ── received_items (chronological partial shipments) ─────────────────────
+            for col, defn in [
+                ("pending_qty", "NUMERIC DEFAULT 0"),
+                ("batch_number", "INTEGER DEFAULT 1"),
+                ("challan_number", "VARCHAR(255)"),
+                ("delivery_image_url", "VARCHAR(512)"),
+                ("challan_url", "VARCHAR(512)"),
+                ("received_by", "VARCHAR(36)"),
+            ]:
+                if not col_exists("received_items", col):
+                    await conn.execute(text(f"ALTER TABLE received_items ADD COLUMN IF NOT EXISTS {col} {defn}"))
+
             # ── Widen work_orders.letterhead_slot only when needed (avoids lock on restart)
             try:
                 len_res = await conn.execute(text("""
@@ -486,6 +498,17 @@ async def init_db() -> None:
             ]:
                 if not col_exists("work_orders", col):
                     await conn.execute(text(f"ALTER TABLE work_orders ADD COLUMN {col} {defn}"))
+
+            for col, defn in [
+                ("pending_qty", "NUMERIC DEFAULT 0"),
+                ("batch_number", "INTEGER DEFAULT 1"),
+                ("challan_number", "VARCHAR(255)"),
+                ("delivery_image_url", "VARCHAR(512)"),
+                ("challan_url", "VARCHAR(512)"),
+                ("received_by", "VARCHAR(36)"),
+            ]:
+                if not col_exists("received_items", col):
+                    await conn.execute(text(f"ALTER TABLE received_items ADD COLUMN {col} {defn}"))
 
             # ── Self-heal desynced status rows & unique guard (SQLite) ───────────────
             for heal_sql in [

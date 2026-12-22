@@ -454,7 +454,15 @@ async def create_supplier_rating(
     from app.work_orders.models import SupplierRating
     from datetime import datetime, timezone
 
-    total_ordered = sum(float(ri.ordered_qty) for ri in received_items)
+    # Deduplicate ordered_qty per line item_index so multi-batch partial shipments
+    # don't inflate ordered_qty or distort defect_rate_pct.
+    ordered_by_item: dict[int, float] = {}
+    for ri in received_items:
+        idx = getattr(ri, "item_index", 0)
+        ordered_val = float(ri.ordered_qty)
+        if idx not in ordered_by_item or ordered_val > ordered_by_item[idx]:
+            ordered_by_item[idx] = ordered_val
+    total_ordered = sum(ordered_by_item.values())
     total_received = sum(float(ri.received_qty) for ri in received_items)
     total_rejected = sum(float(ri.rejected_qty) for ri in received_items)
     defect_rate = (total_rejected / total_ordered * 100.0) if total_ordered > 0 else 0.0

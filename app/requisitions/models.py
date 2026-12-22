@@ -192,7 +192,7 @@ class ShortlistedItem(Base):
 
 
 class ReceivedItem(Base):
-    """Per-line-item record of goods received and QC results."""
+    """Per-line-item record of goods received and QC results (supports chronological partial batches)."""
     __tablename__ = "received_items"
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=lambda: str(uuid4()))
@@ -206,7 +206,13 @@ class ReceivedItem(Base):
     item_name: Mapped[str] = mapped_column(String(255))
     ordered_qty: Mapped[float] = mapped_column(Numeric)
     received_qty: Mapped[float] = mapped_column(Numeric)
+    pending_qty: Mapped[float] = mapped_column(Numeric, default=0)
     rejected_qty: Mapped[float] = mapped_column(Numeric, default=0)
+    batch_number: Mapped[int] = mapped_column(Integer, default=1)
+    challan_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    delivery_image_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    challan_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    received_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
     unit_price: Mapped[float] = mapped_column(Numeric, default=0)  # From winning quotation
     rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     received_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
