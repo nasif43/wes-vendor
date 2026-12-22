@@ -15,6 +15,39 @@
         </div>
     </div>
 
+    {% if pending_cancel_requests %}
+    <!-- PENDING CANCELLATION APPROVALS (Management/Admin only) -->
+    <section class="mb-6 bg-amber-50 border border-amber-300 rounded-2xl p-4 sm:p-5 space-y-3" aria-label="Pending cancellation requests">
+        <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-amber-100 border border-amber-200 text-amber-800 flex items-center justify-center shrink-0">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+                </div>
+                <div>
+                    <h2 class="text-sm font-bold text-amber-950">Cancellation Requests Awaiting Approval</h2>
+                    <p class="text-xs text-amber-900">{{ pending_cancel_requests | length }} active requisition{{ 's' if pending_cancel_requests | length != 1 else '' }} requested for cancellation.</p>
+                </div>
+            </div>
+        </div>
+        <div class="divide-y divide-amber-200/80 bg-white/80 rounded-xl border border-amber-200 overflow-hidden">
+            {% for pcr in pending_cancel_requests %}
+            <a href="/requisitions/{{ pcr.id }}" class="min-h-[44px] flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 hover:bg-amber-100/50 transition">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="font-mono text-xs font-bold text-amber-950">{{ pcr.reference_code }}</span>
+                        <span class="text-xs font-semibold text-slate-900 truncate">{{ pcr.title }}</span>
+                    </div>
+                    <p class="text-[11px] text-amber-900 truncate mt-0.5">
+                        Requested by {{ pcr.cancel_requester.full_name if pcr.cancel_requester else 'Staff' }} · {{ pcr.cancel_request_reason or 'No reason provided' }}
+                    </p>
+                </div>
+                <span class="text-xs font-bold text-amber-950 whitespace-nowrap shrink-0">Review &rarr;</span>
+            </a>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
     <!-- TOP METRIC CARDS ROW: PROCUREMENT OPERATIONAL SUMMARY -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
         

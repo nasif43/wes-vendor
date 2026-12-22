@@ -663,35 +663,186 @@ async def cancel_requisition(
     user: UserProfile = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """Cancel a requisition — available to management/admin and the original creator."""
+    """Cancel a requisition directly (management/admin) or submit a cancellation request (other authorized users)."""
+    from app.audit.service import log_action
     from app.auth.models import UserRole
+    from app.requisitions.service import transition_requisition_status
+
     result = await db.execute(select(Requisition).where(Requisition.id == req_id))
     req = result.scalar_one_or_none()
     if not req:
         return RedirectResponse(url="/requisitions", status_code=303)
 
-    if not (user.has_management_authority or user.role == UserRole.ADMIN or req.created_by == user.id):
+    is_mgmt = bool(user.has_management_authority or user.role == UserRole.ADMIN)
+    if not (is_mgmt or req.created_by == user.id):
         return RedirectResponse(url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303)
 
-    req.rejected_reason = reason or None
+    if req.status in (RequisitionStatus.CLOSED, RequisitionStatus.CANCELLED, RequisitionStatus.REJECTED):
+        return RedirectResponse(
+            url=f"/requisitions/{req_id}?error=Cannot+cancel+a+{req.status.value}+requisition",
+            status_code=303,
+        )
+
+    clean_reason = (reason or "").strip()
+    if not clean_reason:
+        return RedirectResponse(
+            url=f"/requisitions/{req_id}?error=Cancellation+reason+is+required",
+            status_code=303,
+        )
+
+    if is_mgmt:
+        # Management/Admin cancels directly with reason (suppliers are intentionally NOT notified)
+        req.rejected_reason = clean_reason
+        await transition_requisition_status(
+            db,
+            requisition=req,
+            target_status=RequisitionStatus.CANCELLED,
+            actor=user,
+            action_name="REQUISITION_CANCELLED",
+            notes=f"Cancelled directly by {user.full_name}. Reason: {clean_reason}",
+        )
+        if req.vendor_links:
+            for link in req.vendor_links:
+                if link.status == "pending" and not link.is_submitted:
+                    link.status = "cancelled"
+        await db.flush()
+        await db.commit()
+        return RedirectResponse(url=f"/requisitions/{req_id}?success=Requisition+cancelled", status_code=303)
+
+    # Non-management users submit a cancellation request requiring management approval
+    if req.has_pending_cancel_request:
+        return RedirectResponse(
+            url=f"/requisitions/{req_id}?error=A+cancellation+request+is+already+pending+management+approval",
+            status_code=303,
+        )
+
+    req.cancel_requested_by = user.id
+    req.cancel_requested_at = datetime.now(UTC)
+    req.cancel_request_reason = clean_reason
+    await log_action(
+        db,
+        actor=user,
+        action="CANCELLATION_REQUESTED",
+        entity_type="requisition",
+        entity_id=req.id,
+        entity_label=req.title,
+        notes=f"Cancellation requested by {user.full_name}. Reason: {clean_reason}",
+    )
+    await db.flush()
+    await db.commit()
+    return RedirectResponse(
+        url=f"/requisitions/{req_id}?success=Cancellation+request+submitted+for+management+approval",
+        status_code=303,
+    )
+
+
+@router.post("/{req_id}/cancel-request/approve")
+async def approve_cancel_request(
+    req_id: str,
+    note: str = Form(""),
+    user: UserProfile = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Approve a pending cancellation request — management/admin only."""
+    from app.auth.models import UserRole
     from app.requisitions.service import transition_requisition_status
+
+    result = await db.execute(select(Requisition).where(Requisition.id == req_id))
+    req = result.scalar_one_or_none()
+    if not req:
+        return RedirectResponse(url="/requisitions", status_code=303)
+
+    if not (user.has_management_authority or user.role == UserRole.ADMIN):
+        return RedirectResponse(url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303)
+
+    if not req.has_pending_cancel_request:
+        return RedirectResponse(
+            url=f"/requisitions/{req_id}?error=No+pending+cancellation+request",
+            status_code=303,
+        )
+
+    clean_note = (note or "").strip()
+    req_reason = (req.cancel_request_reason or "").strip()
+    requester_name = req.cancel_requester.full_name if req.cancel_requester else "Requester"
+    final_reason = req_reason or "Approved cancellation request"
+    if clean_note:
+        final_reason = f"{final_reason} (Approval note: {clean_note})"
+    req.rejected_reason = final_reason
+
     await transition_requisition_status(
         db,
         requisition=req,
         target_status=RequisitionStatus.CANCELLED,
         actor=user,
-        action_name="REQUISITION_CANCELLED",
-        notes=f"Cancelled by {user.full_name}. Reason: {reason or 'No reason given'}",
+        action_name="CANCELLATION_REQUEST_APPROVED",
+        notes=f"Approved cancellation request from {requester_name}. Reason: {final_reason}",
     )
 
     # Deactivate all pending unsubmitted links (suppliers are intentionally NOT notified on cancellation)
     if req.vendor_links:
         for link in req.vendor_links:
-            if link.status == 'pending' and not link.is_submitted:
-                link.status = 'cancelled'
+            if link.status == "pending" and not link.is_submitted:
+                link.status = "cancelled"
+
     await db.flush()
     await db.commit()
-    return RedirectResponse(url=f"/requisitions/{req_id}?success=Requisition+cancelled", status_code=303)
+    return RedirectResponse(
+        url=f"/requisitions/{req_id}?success=Cancellation+request+approved+and+requisition+cancelled",
+        status_code=303,
+    )
+
+
+@router.post("/{req_id}/cancel-request/decline")
+async def decline_cancel_request(
+    req_id: str,
+    note: str = Form(""),
+    user: UserProfile = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Decline a pending cancellation request and keep the requisition active — management/admin only."""
+    from app.audit.service import log_action
+    from app.auth.models import UserRole
+
+    result = await db.execute(select(Requisition).where(Requisition.id == req_id))
+    req = result.scalar_one_or_none()
+    if not req:
+        return RedirectResponse(url="/requisitions", status_code=303)
+
+    if not (user.has_management_authority or user.role == UserRole.ADMIN):
+        return RedirectResponse(url=f"/requisitions/{req_id}?error=Permission+denied", status_code=303)
+
+    if not req.has_pending_cancel_request:
+        return RedirectResponse(
+            url=f"/requisitions/{req_id}?error=No+pending+cancellation+request",
+            status_code=303,
+        )
+
+    requester_name = req.cancel_requester.full_name if req.cancel_requester else "Requester"
+    prev_reason = (req.cancel_request_reason or "").strip()
+    clean_note = (note or "").strip()
+
+    req.cancel_requested_by = None
+    req.cancel_requested_at = None
+    req.cancel_request_reason = None
+
+    audit_notes = f"Declined cancellation request from {requester_name} (original reason: {prev_reason or '—'})."
+    if clean_note:
+        audit_notes += f" Note: {clean_note}"
+    await log_action(
+        db,
+        actor=user,
+        action="CANCELLATION_REQUEST_DECLINED",
+        entity_type="requisition",
+        entity_id=req.id,
+        entity_label=req.title,
+        notes=audit_notes,
+    )
+    await db.flush()
+    await db.commit()
+    return RedirectResponse(
+        url=f"/requisitions/{req_id}?success=Cancellation+request+declined+—+order+remains+active",
+        status_code=303,
+    )
 
 
 @router.post("/{req_id}/reject")

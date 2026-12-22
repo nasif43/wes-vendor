@@ -498,3 +498,258 @@ async def test_partial_receive_defaults_rejected_to_zero_when_omitted(async_db, 
         assert float(row.pending_qty) == 40.0
     finally:
         app.dependency_overrides.clear()
+
+
+# ---------------------------------------------------------------------------
+# 3. Cancel approval workflow (direct for management, request for others)
+# ---------------------------------------------------------------------------
+
+
+async def test_management_cancel_requires_reason(async_db):
+    manager = await _make_user(async_db, role=UserRole.OPERATIONS_MANAGER, is_management=True)
+    req = await _make_req(async_db, manager, status=RequisitionStatus.IN_PROGRESS)
+
+    app.dependency_overrides[get_current_user] = lambda: manager
+    app.dependency_overrides[get_db] = lambda: async_db
+    transport = ASGITransport(app=app)
+    try:
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            res = await client.post(
+                f"/requisitions/{req.id}/cancel",
+                data={"reason": "   "},
+                follow_redirects=False,
+            )
+            assert res.status_code == 303
+            assert "Cancellation+reason+is+required" in res.headers["location"]
+        await async_db.refresh(req)
+        assert req.status == RequisitionStatus.IN_PROGRESS
+    finally:
+        app.dependency_overrides.clear()
+
+
+async def test_non_management_cancel_creates_request_then_management_approves(async_db):
+    from app.audit.models import AuditLog
+
+    creator = await _make_user(
+        async_db,
+        role=UserRole.PROCUREMENT,
+        full_name="Omar Buyer",
+        is_management=False,
+        can_view_quotations=False,
+    )
+    manager = await _make_user(
+        async_db,
+        role=UserRole.OPERATIONS_MANAGER,
+        full_name="Lead Manager",
+        is_management=True,
+    )
+    req = await _make_req(async_db, creator, status=RequisitionStatus.IN_PROGRESS)
+    v_pending = await _make_vendor(async_db, "Open Quote Vendor")
+    v_submitted = await _make_vendor(async_db, "Quoted Vendor")
+
+    rv_pending = RequisitionVendor(
+        id=str(uuid4()),
+        requisition_id=req.id,
+        vendor_id=v_pending.id,
+        status="pending",
+        unique_link_token=str(uuid4()),
+    )
+    rv_submitted = RequisitionVendor(
+        id=str(uuid4()),
+        requisition_id=req.id,
+        vendor_id=v_submitted.id,
+        status="submitted",
+        unique_link_token=str(uuid4()),
+    )
+    async_db.add_all([rv_pending, rv_submitted])
+    await async_db.flush()
+    async_db.add(
+        Quotation(
+            id=str(uuid4()),
+            requisition_vendor_id=rv_submitted.id,
+            submission_type="form",
+            form_data={"price": "2500.00"},
+        )
+    )
+    await async_db.commit()
+
+    transport = ASGITransport(app=app)
+    try:
+        with (
+            patch("app.email.resend.send_batch", new_callable=AsyncMock) as mock_email,
+            patch("app.sms.rml.send_sms_batch", new_callable=AsyncMock) as mock_sms,
+        ):
+            # 1) Non-management creator sees "Request Cancel" and submits a request
+            app.dependency_overrides[get_current_user] = lambda: creator
+            app.dependency_overrides[get_db] = lambda: async_db
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                d_before = await client.get(f"/requisitions/{req.id}")
+                assert d_before.status_code == 200
+                assert "Request Cancel" in d_before.text
+                assert "Submit Cancel Request" in d_before.text
+
+                res_req = await client.post(
+                    f"/requisitions/{req.id}/cancel",
+                    data={"reason": "Duplicate requisition"},
+                    follow_redirects=False,
+                )
+                assert res_req.status_code == 303
+                assert "management+approval" in res_req.headers["location"]
+
+                await async_db.refresh(req)
+                await async_db.refresh(rv_pending)
+                assert req.status == RequisitionStatus.IN_PROGRESS
+                assert req.has_pending_cancel_request is True
+                assert req.cancel_requested_by == creator.id
+                assert req.cancel_request_reason == "Duplicate requisition"
+                assert rv_pending.status == "pending"
+
+                # Duplicate pending request blocked
+                res_dup = await client.post(
+                    f"/requisitions/{req.id}/cancel",
+                    data={"reason": "Second try"},
+                    follow_redirects=False,
+                )
+                assert res_dup.status_code == 303
+                assert "already+pending" in res_dup.headers["location"]
+
+                # Non-management CANNOT approve or decline their own request
+                res_self_app = await client.post(
+                    f"/requisitions/{req.id}/cancel-request/approve",
+                    follow_redirects=False,
+                )
+                assert res_self_app.status_code == 303
+                assert "Permission+denied" in res_self_app.headers["location"]
+
+                res_self_dec = await client.post(
+                    f"/requisitions/{req.id}/cancel-request/decline",
+                    follow_redirects=False,
+                )
+                assert res_self_dec.status_code == 303
+                assert "Permission+denied" in res_self_dec.headers["location"]
+
+                # Non-management dashboard does NOT show management approval banner
+                dash_user = await client.get("/")
+                assert dash_user.status_code == 200
+                assert "Cancellation Requests Awaiting Approval" not in dash_user.text
+
+                # Creator sees pending banner without approve/decline buttons
+                d_after = await client.get(f"/requisitions/{req.id}")
+                assert d_after.status_code == 200
+                assert "Cancellation Request Pending Approval" in d_after.text
+                assert "Approve &amp; Cancel Order" not in d_after.text
+
+            # 2) Management sees banner on dashboard, badge on list, and approves
+            app.dependency_overrides[get_current_user] = lambda: manager
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                dash_mgmt = await client.get("/")
+                assert dash_mgmt.status_code == 200
+                assert "Cancellation Requests Awaiting Approval" in dash_mgmt.text
+                assert req.reference_code in dash_mgmt.text
+
+                list_res = await client.get("/requisitions?status_filter=all")
+                assert list_res.status_code == 200
+                assert "Cancel Req Pending" in list_res.text
+
+                d_mgmt = await client.get(f"/requisitions/{req.id}")
+                assert d_mgmt.status_code == 200
+                assert "Approve &amp; Cancel Order" in d_mgmt.text
+                assert "Decline Request" in d_mgmt.text
+
+                app_res = await client.post(
+                    f"/requisitions/{req.id}/cancel-request/approve",
+                    data={"note": "Confirmed duplicate"},
+                    follow_redirects=False,
+                )
+                assert app_res.status_code == 303
+                assert "approved" in app_res.headers["location"]
+
+            mock_email.assert_not_called()
+            mock_sms.assert_not_called()
+
+        await async_db.refresh(req)
+        await async_db.refresh(rv_pending)
+        await async_db.refresh(rv_submitted)
+        assert req.status == RequisitionStatus.CANCELLED
+        assert req.has_pending_cancel_request is False
+        assert "Duplicate requisition" in (req.rejected_reason or "")
+        assert "Confirmed duplicate" in (req.rejected_reason or "")
+        assert rv_pending.status == "cancelled"
+        assert rv_submitted.status == "submitted"
+
+        actions = (
+            await async_db.execute(select(AuditLog.action).where(AuditLog.entity_id == req.id))
+        ).scalars().all()
+        assert "CANCELLATION_REQUESTED" in actions
+        assert "CANCELLATION_REQUEST_APPROVED" in actions
+    finally:
+        app.dependency_overrides.clear()
+
+
+async def test_management_decline_cancel_request_keeps_order_active(async_db):
+    from app.audit.models import AuditLog
+
+    creator = await _make_user(
+        async_db,
+        role=UserRole.PROCUREMENT,
+        full_name="Omar Buyer",
+        is_management=False,
+        can_view_quotations=False,
+    )
+    manager = await _make_user(
+        async_db,
+        role=UserRole.OPERATIONS_MANAGER,
+        full_name="Lead Manager",
+        is_management=True,
+    )
+    req = await _make_req(async_db, creator, status=RequisitionStatus.AWARDED)
+    v_pending = await _make_vendor(async_db, "Awarded Pending Vendor")
+    rv_pending = RequisitionVendor(
+        id=str(uuid4()),
+        requisition_id=req.id,
+        vendor_id=v_pending.id,
+        status="pending",
+        unique_link_token=str(uuid4()),
+    )
+    async_db.add(rv_pending)
+    await async_db.commit()
+
+    transport = ASGITransport(app=app)
+    try:
+        # Creator submits request
+        app.dependency_overrides[get_current_user] = lambda: creator
+        app.dependency_overrides[get_db] = lambda: async_db
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            res_req = await client.post(
+                f"/requisitions/{req.id}/cancel",
+                data={"reason": "Thought stock arrived"},
+                follow_redirects=False,
+            )
+            assert res_req.status_code == 303
+
+        # Management declines
+        app.dependency_overrides[get_current_user] = lambda: manager
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            res_dec = await client.post(
+                f"/requisitions/{req.id}/cancel-request/decline",
+                data={"note": "Still needed for Line 2"},
+                follow_redirects=False,
+            )
+            assert res_dec.status_code == 303
+            assert "declined" in res_dec.headers["location"]
+
+        await async_db.refresh(req)
+        await async_db.refresh(rv_pending)
+        assert req.status == RequisitionStatus.AWARDED
+        assert req.has_pending_cancel_request is False
+        assert req.cancel_requested_by is None
+        assert req.cancel_requested_at is None
+        assert req.cancel_request_reason is None
+        assert rv_pending.status == "pending"
+
+        actions = (
+            await async_db.execute(select(AuditLog.action).where(AuditLog.entity_id == req.id))
+        ).scalars().all()
+        assert "CANCELLATION_REQUEST_DECLINED" in actions
+    finally:
+        app.dependency_overrides.clear()

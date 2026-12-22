@@ -210,6 +210,9 @@ async def init_db() -> None:
                 ("qc_number", "VARCHAR(255)"),
                 ("receiver_number", "VARCHAR(255)"),
                 ("rejected_reason", "TEXT"),
+                ("cancel_requested_by", "VARCHAR(36)"),
+                ("cancel_requested_at", "TIMESTAMP WITH TIME ZONE"),
+                ("cancel_request_reason", "TEXT"),
                 ("items", "JSONB"),
                 ("demand_attachments", "JSONB"),
             ]:
@@ -469,6 +472,9 @@ async def init_db() -> None:
                 ("received_at", "DATETIME"), ("qc_number", "VARCHAR(255)"),
                 ("receiver_number", "VARCHAR(255)"), ("rejected_reason", "TEXT"), ("items", "TEXT"),
                 ("demand_attachments", "TEXT"),
+                ("cancel_requested_by", "VARCHAR(36)"),
+                ("cancel_requested_at", "DATETIME"),
+                ("cancel_request_reason", "TEXT"),
             ]:
                 if not col_exists("requisitions", col):
                     await conn.execute(text(f"ALTER TABLE requisitions ADD COLUMN {col} {defn}"))

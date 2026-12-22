@@ -271,6 +271,23 @@ async def index(
         recent_requisitions = [] if isinstance(recent_req_r, Exception) else list(recent_req_r.scalars().all())
         recent_audits = [] if isinstance(audit_r, Exception) else list(audit_r.scalars().all())
 
+        pending_cancel_requests = []
+        if user.has_management_authority or user.role == UserRole.ADMIN:
+            pcr_r = await db.execute(
+                sa_select(Requisition)
+                .where(
+                    Requisition.cancel_requested_at.isnot(None),
+                    Requisition.status.notin_([
+                        RequisitionStatus.CLOSED.value,
+                        RequisitionStatus.CANCELLED.value,
+                        RequisitionStatus.REJECTED.value,
+                    ]),
+                )
+                .order_by(Requisition.cancel_requested_at.desc())
+                .limit(10)
+            )
+            pending_cancel_requests = list(pcr_r.scalars().all())
+
     except Exception as err:
         logger.exception("Failed to load dashboard stats: %s", err)
         stats = {
@@ -286,11 +303,13 @@ async def index(
         }
         recent_requisitions = []
         recent_audits = []
+        pending_cancel_requests = []
 
     return templates.TemplateResponse(request, "index.html", {
         "user": user,
         "stats": stats,
         "recent_requisitions": recent_requisitions,
         "recent_audits": recent_audits,
+        "pending_cancel_requests": pending_cancel_requests,
     })
 

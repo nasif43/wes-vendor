@@ -79,9 +79,27 @@ class Requisition(Base):
     receiver_number: Mapped[str | None] = mapped_column(String(255), nullable=True)
     rejected_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
 
+    # Cancellation request workflow (non-management cancels require management approval)
+    cancel_requested_by: Mapped[str | None] = mapped_column(String(36), ForeignKey("user_profiles.id"), nullable=True)
+    cancel_requested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancel_request_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+
     vendor_links = relationship("RequisitionVendor", back_populates="requisition", lazy="selectin")
     creator = relationship("UserProfile", foreign_keys=[created_by], lazy="selectin")
     qc_receiver = relationship("UserProfile", foreign_keys=[qc_done_by], lazy="selectin")
+    cancel_requester = relationship("UserProfile", foreign_keys=[cancel_requested_by], lazy="selectin")
+
+    @property
+    def has_pending_cancel_request(self) -> bool:
+        """True when a non-management cancellation request is awaiting approval on an active requisition."""
+        return bool(
+            self.cancel_requested_at is not None
+            and self.status not in (
+                RequisitionStatus.CLOSED,
+                RequisitionStatus.CANCELLED,
+                RequisitionStatus.REJECTED,
+            )
+        )
 
     @property
     def reference_code(self) -> str:
