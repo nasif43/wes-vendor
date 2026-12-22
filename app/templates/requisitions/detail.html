@@ -845,28 +845,39 @@
                         <div class="flex flex-wrap items-center gap-2 pt-2 md:pt-0 border-t border-slate-100 md:border-0">
                             {% set issued_wo = work_order_by_link.get(link.id) if work_order_by_link else none %}
                             {% if issued_wo %}
-                            <a href="/work-orders/{{ issued_wo.id }}" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition">
+                            <a href="/work-orders/{{ issued_wo.id }}" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold {% if issued_wo.status == 'draft' %}bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300{% else %}bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200{% endif %} transition">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span>{{ issued_wo.reference_code }}</span>
+                                <span>{% if issued_wo.status == 'draft' %}Draft {{ issued_wo.reference_code }}{% else %}{{ issued_wo.reference_code }}{% endif %}</span>
                             </a>
                             <a href="/work-orders/{{ issued_wo.id }}/pdf" target="_blank" class="min-h-[44px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition" title="Download Work Order PDF">
                                 <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                <span>PO PDF</span>
+                                <span>{% if issued_wo.status == 'draft' %}Draft PDF{% else %}PO PDF{% endif %}</span>
                             </a>
                             {% endif %}
 
                             {% set vendor_has_wo = work_order_by_vendor.get(link.vendor_id) if work_order_by_vendor is defined and work_order_by_vendor else issued_wo %}
+                            {% set vendor_has_issued_wo = vendor_has_wo and vendor_has_wo.status != 'draft' %}
                             {% set is_active_link = (link.id in active_link_ids) if active_link_ids is defined else true %}
-                            {% if req_status_str == 'awarded' and (user.is_procurement or user.role == 'admin') and not issued_wo and not vendor_has_wo and is_active_link and (link.is_shortlisted or (decision and decision.winning_vendor_id == link.vendor_id)) %}
+                            {% if req_status_str == 'awarded' and (user.is_procurement or user.role == 'admin') and not vendor_has_issued_wo and is_active_link and (link.is_shortlisted or (decision and decision.winning_vendor_id == link.vendor_id)) %}
                             <form method="post" action="/work-orders/issue/{{ req.id }}/{{ link.id }}" class="flex flex-wrap items-center gap-1.5">
                                 {% if letterheads %}
-                                <select name="letterhead_slot" aria-label="Work Order letterhead" class="min-h-[44px] text-xs border border-slate-300 rounded-xl px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-                                    <option value="">Default Letterhead</option>
+                                <select name="letterhead_slot" aria-label="Work Order letterhead" class="min-h-[44px] text-xs border border-slate-300 rounded-xl px-2.5 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
                                     {% for slot, name in letterheads.items() %}
-                                    <option value="{{ slot }}">{{ name }}</option>
+                                    <option value="{{ slot }}" {% if (vendor_has_wo and vendor_has_wo.letterhead_slot == slot) or (not vendor_has_wo and active_letterhead_slot is defined and active_letterhead_slot == slot) %}selected{% endif %}>{{ name }}</option>
                                     {% endfor %}
                                 </select>
                                 {% endif %}
+                                <button type="button"
+                                        onclick="const sel=this.form.querySelector('select[name=letterhead_slot]');const s=sel?encodeURIComponent(sel.value):'';window.open('/work-orders/preview/{{ req.id }}/{{ link.id }}?letterhead_slot='+s,'_blank');"
+                                        class="min-h-[44px] bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 px-3 py-2 rounded-xl text-xs font-bold transition"
+                                        title="Preview PO PDF with selected letterhead (nothing sent)">
+                                    Preview PDF
+                                </button>
+                                <button type="submit" formaction="/work-orders/draft/{{ req.id }}/{{ link.id }}"
+                                        class="min-h-[44px] bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-300 px-3 py-2 rounded-xl text-xs font-bold transition"
+                                        title="Save as Draft Work Order (no email or SMS sent)">
+                                    Save Draft
+                                </button>
                                 <button type="submit" class="min-h-[44px] bg-brand-600 text-white px-3.5 py-2 rounded-xl text-xs font-bold hover:bg-brand-700 transition">Issue WO</button>
                             </form>
                             {% endif %}

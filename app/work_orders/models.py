@@ -29,7 +29,7 @@ class WorkOrder(Base):
     issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     pdf_url: Mapped[str | None] = mapped_column(String(512), nullable=True)
     status: Mapped[str] = mapped_column(String(50), default="issued")  # issued, receiving, closed
-    letterhead_slot: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    letterhead_slot: Mapped[str | None] = mapped_column(String(50), nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     # Delivery timer — starts when WO issued, stops when invoice finalized

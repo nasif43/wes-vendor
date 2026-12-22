@@ -41,8 +41,21 @@
             </div>
         </div>
         
-        <div class="flex items-center gap-2">
-            <button type="button" onclick="window.print()" class="min-h-[44px] inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-50 transition active:scale-[0.98]">
+        <div class="flex flex-wrap items-center gap-2">
+            {% if letterheads %}
+            <select id="wo-preview-lh" aria-label="Preview with letterhead"
+                    class="min-h-[44px] bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500">
+                {% for slot, name in letterheads.items() %}
+                <option value="{{ slot }}" {% if selected_letterhead_slot == slot %}selected{% endif %}>{{ name }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+            <button type="button" onclick="const s=document.getElementById('wo-preview-lh');const q=s?('?letterhead_slot='+encodeURIComponent(s.value)):'';window.open('/work-orders/{{ wo.id }}/pdf'+q,'_blank');"
+                    class="min-h-[44px] inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-50 transition active:scale-[0.98]">
+                <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                Preview PDF
+            </button>
+            <button type="button" onclick="window.print()" class="min-h-[44px] inline-flex items-center gap-2 bg-white border border-slate-200 text-slate-700 px-3.5 py-2.5 rounded-xl text-xs font-bold hover:bg-slate-50 transition active:scale-[0.98]">
                 <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
                 Print A4
             </button>
@@ -52,6 +65,40 @@
             </a>
         </div>
     </div>
+
+    {% if wo.status == 'draft' %}
+    <div class="no-print mb-6 bg-amber-50 border border-amber-300 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div>
+            <p class="text-xs font-bold uppercase tracking-wider text-amber-900">Draft Work Order — Not Sent to Supplier</p>
+            <p class="text-xs text-amber-800 mt-0.5">Switch the company letterhead to inspect the generated PO PDF before issuing. No email or SMS has been sent.</p>
+        </div>
+        {% if user and (user.is_procurement or user.role == 'admin') %}
+        <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <form method="post" action="/work-orders/{{ wo.id }}/letterhead" class="flex items-center gap-2">
+                <select name="letterhead_slot" class="min-h-[40px] bg-white border border-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-800">
+                    {% for slot, name in letterheads.items() %}
+                    <option value="{{ slot }}" {% if selected_letterhead_slot == slot %}selected{% endif %}>{{ name }}</option>
+                    {% endfor %}
+                </select>
+                <button type="submit" class="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition">
+                    Save Letterhead
+                </button>
+            </form>
+            <form method="post" action="/work-orders/{{ wo.id }}/issue" onsubmit="return confirm('Issue this Work Order and send email/SMS to supplier?')">
+                <input type="hidden" name="letterhead_slot" value="{{ selected_letterhead_slot or '' }}">
+                <button type="submit" class="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold transition">
+                    Issue &amp; Send
+                </button>
+            </form>
+            <form method="post" action="/work-orders/{{ wo.id }}/delete" onsubmit="return confirm('Delete this draft work order?')">
+                <button type="submit" class="min-h-[40px] px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold transition">
+                    Delete Draft
+                </button>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+    {% endif %}
 
     <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
         <!-- Details Card -->
@@ -83,8 +130,8 @@
                     <dd class="font-medium text-slate-900 text-right">{{ wo.issued_at | format_datetime_bst('%b %d, %Y at %I:%M %p BST') if wo.issued_at else '—' }}</dd>
                 </div>
                 <div class="flex flex-col sm:flex-row sm:justify-between gap-1">
-                    <dt class="text-slate-500">Letterhead Slot</dt>
-                    <dd class="font-medium text-slate-900 text-right">Slot {{ wo.letterhead_slot or 'Default' }}</dd>
+                    <dt class="text-slate-500">Letterhead Pad</dt>
+                    <dd class="font-medium text-slate-900 text-right">{{ letterhead_label if letterhead_label is defined and letterhead_label else (wo.letterhead_slot or 'Default') }}</dd>
                 </div>
             </dl>
             {% if wo.notes %}

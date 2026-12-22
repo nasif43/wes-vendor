@@ -598,22 +598,22 @@ async def vendor_work_order_pdf(
 
     wo_res = await db.execute(
         select(WorkOrder)
-        .where(WorkOrder.requisition_vendor_id == link.id)
-        .order_by(WorkOrder.created_at.desc())
+        .where(
+            WorkOrder.requisition_vendor_id == link.id,
+            WorkOrder.status != "draft",
+        )
+        .order_by(WorkOrder.issued_at.desc())
     )
     wo = wo_res.scalars().first()
     if not wo:
         raise HTTPException(status_code=404, detail="Work order not issued yet")
 
-    letterhead_url = None
-    if wo.letterhead_slot:
-        lh_row = await db.get(SystemSettings, f"letterhead_{wo.letterhead_slot}")
-        if lh_row:
-            letterhead_url = lh_row.value
+    from app.settings.letterheads import resolve_letterhead
+    _, letterhead_url, top_mm, bottom_mm = await resolve_letterhead(db, wo.letterhead_slot)
     if link.quotation and link.quotation.form_data:
         wo._quotation_data = link.quotation.form_data
 
-    pdf_bytes = await generate_work_order_pdf(wo, letterhead_url)
+    pdf_bytes = await generate_work_order_pdf(wo, letterhead_url, top_mm=top_mm, bottom_mm=bottom_mm)
     if not pdf_bytes:
         raise HTTPException(status_code=500, detail="Could not generate work order PDF")
 

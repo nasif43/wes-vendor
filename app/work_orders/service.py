@@ -17,12 +17,20 @@ from app.utils.number_formatting import (
 logger = logging.getLogger(__name__)
 
 
-async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> bytes | None:
-    """Render work order HTML template to PDF bytes via WeasyPrint."""
+async def generate_work_order_pdf(
+    work_order,
+    letterhead_url: str | None,
+    *,
+    top_mm: float = 40.0,
+    bottom_mm: float = 33.0,
+) -> bytes | None:
+    """Render work order HTML template to PDF bytes via WeasyPrint on a full-bleed A4 letterhead."""
     try:
+        import html as _html
         from weasyprint import HTML
         from zoneinfo import ZoneInfo
         from datetime import timezone as _tz
+        from app.settings.letterheads import resolve_letterhead_local_uri
 
         req = work_order.requisition
         vendor = work_order.vendor
@@ -80,12 +88,12 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
                 total_display = format_indian_number(total)
                 rows_html += (
                     f"<tr>"
-                    f"<td style='border:1px solid #334155;padding:7px 8px;text-align:center;font-weight:600;'>{idx}</td>"
-                    f"<td style='border:1px solid #334155;padding:7px 8px;'><b>{item.get('name','')}</b></td>"
-                    f"<td style='border:1px solid #334155;padding:7px 8px;font-size:11.5px;color:#333;'>{item.get('description','')}</td>"
-                    f"<td style='border:1px solid #334155;padding:7px 8px;text-align:center;font-weight:600;'>{qty_display}</td>"
-                    f"<td style='border:1px solid #334155;padding:7px 8px;text-align:right;font-family:monospace;'>{price_display}</td>"
-                    f"<td style='border:1px solid #334155;padding:7px 8px;text-align:right;font-family:monospace;font-weight:600;'>{total_display}</td>"
+                    f"<td style='border:1px solid #334155;padding:6px 7px;text-align:center;font-weight:600;'>{idx}</td>"
+                    f"<td style='border:1px solid #334155;padding:6px 7px;'><b>{_html.escape(str(item.get('name','') or ''))}</b></td>"
+                    f"<td style='border:1px solid #334155;padding:6px 7px;font-size:10px;color:#334155;'>{_html.escape(str(item.get('description','') or ''))}</td>"
+                    f"<td style='border:1px solid #334155;padding:6px 7px;text-align:center;font-weight:600;white-space:nowrap;'>{_html.escape(str(qty_display))}</td>"
+                    f"<td style='border:1px solid #334155;padding:6px 7px;text-align:right;font-family:monospace;white-space:nowrap;'>{price_display}</td>"
+                    f"<td style='border:1px solid #334155;padding:6px 7px;text-align:right;font-family:monospace;font-weight:600;white-space:nowrap;'>{total_display}</td>"
                     f"</tr>"
                 )
 
@@ -108,8 +116,7 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
             )
 
         # Dynamic Terms & Conditions from Quotation + Mandatory Standard Terms
-        from app.utils.terms import SUPPLIER_STANDARD_TERMS, supplier_terms_email_html
-        import html as _html
+        from app.utils.terms import SUPPLIER_STANDARD_TERMS
         terms_items = []
         if isinstance(quotation, dict):
             delivery_days = quotation.get("delivery_days")
@@ -118,13 +125,13 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
             notes = quotation.get("notes") or getattr(work_order, 'notes', None)
 
             if delivery_days:
-                terms_items.append(f"<li><b>Delivery Timeline:</b> Delivery within next <b>{delivery_days} days</b> from PO issuance date.</li>")
+                terms_items.append(f"<li><b>Delivery Timeline:</b> Delivery within next <b>{_html.escape(str(delivery_days))} days</b> from PO issuance date.</li>")
             if payment_terms:
-                terms_items.append(f"<li><b>Payment Terms:</b> {payment_terms}</li>")
+                terms_items.append(f"<li><b>Payment Terms:</b> {_html.escape(str(payment_terms))}</li>")
             if warranty:
-                terms_items.append(f"<li><b>Warranty / Support:</b> {warranty}</li>")
+                terms_items.append(f"<li><b>Warranty / Support:</b> {_html.escape(str(warranty))}</li>")
             if notes:
-                terms_items.append(f"<li><b>Special Conditions:</b> {notes}</li>")
+                terms_items.append(f"<li><b>Special Conditions:</b> {_html.escape(str(notes))}</li>")
 
         if not terms_items:
             terms_items.append("<li>Terms strictly as per approved quotation specifications.</li>")
@@ -133,14 +140,14 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
         terms_html = "".join(terms_items)
 
         # Vendor Contact Information
-        vendor_name = vendor.company_name if vendor else "N/A"
+        vendor_name = _html.escape(vendor.company_name if vendor and vendor.company_name else "N/A")
         contact_parts = []
         if vendor and vendor.contact_person:
-            contact_parts.append(f"<b>Attn:</b> {vendor.contact_person}")
+            contact_parts.append(f"<b>Attn:</b> {_html.escape(vendor.contact_person)}")
         if vendor and vendor.phone:
-            contact_parts.append(f"<b>Phone:</b> {vendor.phone}")
+            contact_parts.append(f"<b>Phone:</b> {_html.escape(vendor.phone)}")
         if vendor and vendor.contact_email:
-            contact_parts.append(f"<b>Email:</b> {vendor.contact_email}")
+            contact_parts.append(f"<b>Email:</b> {_html.escape(vendor.contact_email)}")
         contact_line = " &nbsp;|&nbsp; ".join(contact_parts) if contact_parts else "Contact information as per vendor directory."
 
         # Salutation
@@ -150,32 +157,30 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
             else "We are pleased to place this official Purchase Order for supply. "
         )
 
-        bg_style = ""
-        container_style = ""
-        if letterhead_url:
-            actual_bg_url = letterhead_url
-            try:
-                import os
-                from app.config import get_settings
-                settings = get_settings()
-                if "uploads/" in letterhead_url or letterhead_url.startswith("http://localhost"):
-                    clean_lh = (
-                        letterhead_url
-                        .replace("http://localhost:8000", "")
-                        .replace(settings.app_url, "")
-                        .removeprefix("/uploads/")
-                    )
-                    local_lh = os.path.join(settings.upload_dir, clean_lh)
-                    if os.path.exists(local_lh):
-                        actual_bg_url = f"file://{os.path.abspath(local_lh)}"
-                    elif not letterhead_url.startswith("http"):
-                        actual_bg_url = None
-            except Exception:
-                actual_bg_url = letterhead_url
+        # Draft watermark banner (only on preview/draft work orders)
+        is_draft = getattr(work_order, "status", None) == "draft"
+        draft_banner = (
+            "<div style='background:#fef3c7;border:1px solid #d97706;color:#92400e;"
+            "text-align:center;font-size:9px;font-weight:800;letter-spacing:1.2px;"
+            "text-transform:uppercase;padding:4px 8px;border-radius:4px;margin-bottom:8px;'>"
+            "DRAFT / PREVIEW — NOT ISSUED TO SUPPLIER"
+            "</div>"
+            if is_draft
+            else ""
+        )
 
-            if actual_bg_url:
-                bg_style = f"background-image: url('{actual_bg_url}'); background-size: cover; background-position: center;"
-                container_style = "background: rgba(255,255,255,0.94); padding: 24px 28px; border-radius: 8px;"
+        actual_bg_url = resolve_letterhead_local_uri(letterhead_url)
+        if actual_bg_url:
+            page_margin_css = f"{top_mm:.1f}mm 14mm {bottom_mm:.1f}mm 14mm"
+            bg_img_html = (
+                f"<img class='lh-bg' src='{actual_bg_url}' alt='' "
+                f"style='position:fixed;top:-{top_mm:.1f}mm;left:-14mm;width:210mm;height:297mm;z-index:-1;'>"
+            )
+            table_bg_css = "background: rgba(255,255,255,0.82);"
+        else:
+            page_margin_css = "18mm 15mm 18mm 15mm"
+            bg_img_html = ""
+            table_bg_css = "background: #ffffff;"
 
         html_content = f"""
         <!DOCTYPE html>
@@ -183,69 +188,90 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
         <head>
           <meta charset="utf-8">
           <style>
-            @page {{ size: A4; margin: 40px 45px 40px 45px; }}
-            body {{ {bg_style} font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-                   color: #1a1a1a; line-height: 1.5; font-size: 12px; }}
-            .container {{ {container_style} }}
-            .header-table {{ width: 100%; margin-bottom: 12px; }}
-            .header-table td {{ padding: 0; vertical-align: top; }}
+            @page {{
+                size: A4 portrait;
+                margin: {page_margin_css};
+            }}
+            body {{
+                font-family: 'Noto Sans Bengali', 'SolaimanLipi', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+                color: #0f172a;
+                line-height: 1.45;
+                font-size: 10.5px;
+                margin: 0;
+                background: transparent;
+            }}
+            .header-table {{ width: 100%; margin-bottom: 8px; border-collapse: collapse; }}
+            .header-table td {{ padding: 0; vertical-align: middle; }}
             .doc-title {{
-                text-align: center; font-size: 20px; font-weight: 800; letter-spacing: 1.5px;
-                text-transform: uppercase; margin: 12px 0 18px 0; color: #0f172a;
-                border-bottom: 2px solid #0f172a; padding-bottom: 6px;
+                text-align: center; font-size: 15px; font-weight: 800; letter-spacing: 1.6px;
+                text-transform: uppercase; margin: 6px 0 12px 0; color: #0f172a;
+                border-bottom: 1.8px solid #0f172a; padding-bottom: 4px;
             }}
             .recipient-box {{
-                margin-bottom: 16px; font-size: 12px; line-height: 1.55;
-                background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 6px; padding: 10px 14px;
+                margin-bottom: 10px; font-size: 10.5px; line-height: 1.5;
+                background: rgba(248,250,252,0.85); border: 1px solid #cbd5e1; border-radius: 5px; padding: 8px 12px;
             }}
             .salutation {{
-                margin-bottom: 14px; font-size: 12px; color: #1e293b; line-height: 1.55; text-align: justify;
+                margin-bottom: 10px; font-size: 10.5px; color: #1e293b; line-height: 1.5; text-align: justify;
             }}
             table.items {{
-                width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 18px;
+                width: 100%; border-collapse: collapse; font-size: 10px; margin-bottom: 12px; {table_bg_css}
             }}
+            table.items thead {{ display: table-header-group; }}
+            table.items tr {{ page-break-inside: avoid; }}
             table.items th {{
-                border: 1px solid #1e293b; background: #f1f5f9; padding: 8px 6px;
-                font-weight: 700; font-size: 11px; text-align: center; color: #0f172a;
+                border: 1px solid #1e293b; background: rgba(241,245,249,0.92); padding: 6px 6px;
+                font-weight: 700; font-size: 9.5px; text-align: center; color: #0f172a;
+                text-transform: uppercase; letter-spacing: 0.3px;
             }}
             table.items td {{
-                border: 1px solid #334155; padding: 8px 8px; vertical-align: middle;
+                border: 1px solid #334155; padding: 6px 7px; vertical-align: top;
             }}
             table.items .totals-row td {{
-                border: 1px solid #1e293b; padding: 8px 10px; font-weight: 700;
+                border: 1px solid #1e293b; padding: 7px 8px; font-weight: 700;
             }}
             .in-words-row {{
-                background: #f8fafc; font-size: 12px; color: #0f172a; padding: 8px 10px;
+                background: rgba(248,250,252,0.92); font-size: 10px; color: #0f172a; padding: 6px 8px;
                 border: 1px solid #1e293b;
             }}
             .terms-card {{
-                border: 1px solid #cbd5e1; border-radius: 6px; background: #ffffff;
-                padding: 12px 16px; margin-top: 14px; margin-bottom: 24px;
+                border: 1px solid #cbd5e1; border-radius: 5px; background: rgba(255,255,255,0.86);
+                padding: 9px 13px; margin-top: 10px; margin-bottom: 14px; page-break-inside: avoid;
             }}
             .terms-card-title {{
-                font-size: 11.5px; font-weight: 700; color: #0f172a; text-transform: uppercase;
-                letter-spacing: 0.5px; margin-bottom: 8px; border-bottom: 1px solid #f1f5f9; padding-bottom: 4px;
+                font-size: 9.5px; font-weight: 700; color: #0f172a; text-transform: uppercase;
+                letter-spacing: 0.5px; margin-bottom: 5px; border-bottom: 1px solid #e2e8f0; padding-bottom: 3px;
             }}
             .terms-list {{
-                margin: 0; padding-left: 18px; font-size: 11.5px; color: #334155; line-height: 1.6;
+                margin: 0; padding-left: 16px; font-size: 9.5px; color: #1e293b; line-height: 1.5;
+            }}
+            .signature-row {{
+                width: 100%; margin-top: 26px; margin-bottom: 14px; border-collapse: collapse; page-break-inside: avoid;
+            }}
+            .signature-row td {{
+                width: 50%; vertical-align: bottom; font-size: 9.5px; color: #334155;
+            }}
+            .sig-line {{
+                border-top: 1px solid #475569; padding-top: 4px; width: 170px; font-weight: 700; color: #0f172a;
             }}
             .footer-notes {{
-                margin-top: 24px; font-size: 10.5px; color: #475569; border-top: 1px solid #cbd5e1;
-                padding-top: 10px; line-height: 1.5;
+                margin-top: 10px; font-size: 9px; color: #334155; border-top: 1px solid #cbd5e1;
+                padding-top: 7px; line-height: 1.45; page-break-inside: avoid;
             }}
             .footer-notes b {{ color: #0f172a; }}
           </style>
         </head>
         <body>
-          <div class="container">
+            {bg_img_html}
+            {draft_banner}
             <!-- Header: Ref & Date -->
             <table class="header-table">
             <tr>
-                <td style="text-align:left;font-weight:700;font-size:13px;color:#0f172a;">
-                    Ref: {ref_code}
+                <td style="text-align:left;font-weight:700;font-size:11px;color:#0f172a;font-family:monospace;">
+                    Ref: {_html.escape(ref_code)}
                 </td>
-                <td style="text-align:right;font-size:12px;color:#475569;">
-                    Date: <b>{issued_date}</b>
+                <td style="text-align:right;font-size:10.5px;color:#334155;">
+                    Date: <b>{_html.escape(issued_date)}</b>
                 </td>
             </tr>
             </table>
@@ -255,9 +281,9 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
 
             <!-- Recipient Block -->
             <div class="recipient-box">
-                <div style="font-size:10px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;">To Supplier:</div>
-                <div style="font-size:14px;font-weight:800;color:#0f172a;margin-top:2px;">{vendor_name}</div>
-                <div style="color:#334155;font-size:11.5px;margin-top:2px;">
+                <div style="font-size:8.5px;font-weight:700;color:#64748b;text-transform:uppercase;letter-spacing:0.5px;">To Supplier:</div>
+                <div style="font-size:12.5px;font-weight:800;color:#0f172a;margin-top:1px;">{vendor_name}</div>
+                <div style="color:#334155;font-size:9.8px;margin-top:2px;">
                     {contact_line}
                 </div>
             </div>
@@ -273,18 +299,18 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
             <thead>
                 <tr>
                     <th style="width:6%;">S/N</th>
-                    <th style="width:28%;text-align:left;">Item Name</th>
+                    <th style="width:26%;text-align:left;">Item Name</th>
                     <th style="width:36%;text-align:left;">Specification</th>
                     <th style="width:12%;">Quantity</th>
-                    <th style="width:9%;text-align:right;">Rate (Tk)</th>
-                    <th style="width:9%;text-align:right;">Total (Tk)</th>
+                    <th style="width:10%;text-align:right;">Rate (Tk)</th>
+                    <th style="width:10%;text-align:right;">Total (Tk)</th>
                 </tr>
             </thead>
             <tbody>
                 {rows_html}
                 <tr class="totals-row">
-                    <td colspan="5" style="text-align:right;background:#f8fafc;font-size:12px;letter-spacing:0.5px;">TOTAL PAYABLE (BDT):</td>
-                    <td style="text-align:right;font-family:monospace;font-weight:800;background:#f8fafc;font-size:13px;color:#0f172a;">{format_indian_number(grand_total)}</td>
+                    <td colspan="5" style="text-align:right;background:rgba(248,250,252,0.92);font-size:10px;letter-spacing:0.4px;">TOTAL PAYABLE (BDT):</td>
+                    <td style="text-align:right;font-family:monospace;font-weight:800;background:rgba(248,250,252,0.92);font-size:11px;color:#0f172a;white-space:nowrap;">{format_indian_number(grand_total)}</td>
                 </tr>
                 <tr>
                     <td colspan="6" class="in-words-row">
@@ -302,16 +328,29 @@ async def generate_work_order_pdf(work_order, letterhead_url: str | None) -> byt
                 </ul>
             </div>
 
+            <!-- Signature Row -->
+            <table class="signature-row">
+                <tr>
+                    <td style="text-align:left;">
+                        <div class="sig-line">Authorized Signature</div>
+                        <div style="font-size:8.5px;color:#475569;margin-top:2px;">Procurement &amp; Supply Chain</div>
+                    </td>
+                    <td style="text-align:right;">
+                        <div class="sig-line" style="margin-left:auto;text-align:center;">Supplier Acceptance</div>
+                        <div style="font-size:8.5px;color:#475569;margin-top:2px;">Signature &amp; Company Seal</div>
+                    </td>
+                </tr>
+            </table>
+
             <!-- Footer Notes: CC & N.B. -->
             <div class="footer-notes">
-                <div style="margin-bottom:4px;">
+                <div style="margin-bottom:3px;">
                     <b>CC TO:</b> 01. Managing Director &amp; CEO &nbsp;|&nbsp; 02. Deputy General Manager &nbsp;|&nbsp; 03. Accounts &amp; Finance &nbsp;|&nbsp; 04. Store/QC Receiving
                 </div>
                 <div>
-                    <b>N.B:</b> The supplier's physical delivery challan and final invoice must explicitly quote this Purchase Order Reference Number (<b>{ref_code}</b>) to clear goods receipt inspection and release payment.
+                    <b>N.B:</b> The supplier's physical delivery challan and final invoice must explicitly quote this Purchase Order Reference Number (<b>{_html.escape(ref_code)}</b>) to clear goods receipt inspection and release payment.
                 </div>
             </div>
-          </div>
         </body>
         </html>
         """

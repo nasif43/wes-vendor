@@ -96,18 +96,20 @@ async def receive_requisition_form(
             })
 
     # Fetch letterheads for the invoice generator dropdown
-    from app.settings.models import SystemSettings
-    letterheads = {}
-    for slot in ["1", "2", "3", "4"]:
-        url_row = await db.get(SystemSettings, f"letterhead_{slot}")
-        if url_row and url_row.value:
-            name_row = await db.get(SystemSettings, f"letterhead_{slot}_name")
-            letterheads[slot] = name_row.value if name_row else f"Letterhead {slot}"
+    from app.settings.letterheads import get_active_letterhead_key, get_letterhead_choices
+    letterheads = await get_letterhead_choices(db)
+    active_letterhead_slot = await get_active_letterhead_key(db)
 
     return templates.TemplateResponse(
         request,
         "requisitions/receive.html",
-        {"req": req, "user": user, "receive_items": receive_items, "letterheads": letterheads}
+        {
+            "req": req,
+            "user": user,
+            "receive_items": receive_items,
+            "letterheads": letterheads,
+            "active_letterhead_slot": active_letterhead_slot,
+        }
     )
 
 
@@ -256,11 +258,12 @@ async def receive_requisition_submit(
             .order_by(WorkOrder.issued_at.desc())
         )
         all_wos = wo_res.scalars().all()
-        wo = all_wos[0] if all_wos else None
-        if all_wos and qc_done:
+        non_draft_wos = [w for w in all_wos if w.status != "draft"]
+        wo = non_draft_wos[0] if non_draft_wos else None
+        if non_draft_wos and qc_done:
             from datetime import timezone
             completed_ts = datetime.now(timezone.utc)
-            for active_wo in all_wos:
+            for active_wo in non_draft_wos:
                 if active_wo.status != "closed":
                     active_wo.delivery_completed_at = completed_ts
                     active_wo.status = "closed"
@@ -283,12 +286,9 @@ async def receive_requisition_submit(
     # Generate invoice PDF
     invoice_pdf_url = manual_invoice_url
     try:
-        from app.settings.models import SystemSettings
-        letterhead_url = None
-        if letterhead_slot:
-            lh_row = await db.get(SystemSettings, f"letterhead_{letterhead_slot}")
-            if lh_row:
-                letterhead_url = lh_row.value
+        from app.settings.letterheads import resolve_letterhead, resolve_letterhead_local_uri
+        _, letterhead_url, lh_top_mm, lh_bot_mm = await resolve_letterhead(db, letterhead_slot)
+        local_lh_uri = resolve_letterhead_local_uri(letterhead_url)
 
         # Winning supplier info
         winner_name = "N/A"
@@ -299,7 +299,13 @@ async def receive_requisition_submit(
         elif wo and wo.vendor:
             winner_name = wo.vendor.company_name
 
-        bg_style = f"background-image: url('{letterhead_url}'); background-size: cover;" if letterhead_url else ""
+        lh_bg_img = (
+            f"<img src='{local_lh_uri}' alt='' "
+            f"style='position:fixed;top:-{lh_top_mm:.1f}mm;left:-14mm;width:210mm;height:297mm;z-index:-1;'>"
+            if local_lh_uri
+            else ""
+        )
+        page_margin_css = f"{lh_top_mm:.1f}mm 14mm {lh_bot_mm:.1f}mm 14mm" if local_lh_uri else "18mm 15mm"
         rows_html = ""
         for li in invoice_line_items:
             strike = "text-decoration: line-through; color: #999;" if li["rejected_qty"] > 0 else ""
@@ -334,8 +340,8 @@ async def receive_requisition_submit(
         html_content = f"""
         <!DOCTYPE html><html>
         <head><meta charset="utf-8">
-        <style>@page{{margin:40px;}} body{{{bg_style}font-family:'Noto Sans Bengali','SolaimanLipi','Helvetica Neue',Arial,sans-serif;color:#1a1a1a;line-height:1.5;}}
-        .wrap{{background:rgba(255,255,255,0.95);padding:32px;border-radius:8px;}}
+        <style>@page{{size:A4 portrait;margin:{page_margin_css};}} body{{font-family:'Noto Sans Bengali','SolaimanLipi','Helvetica Neue',Arial,sans-serif;color:#1a1a1a;line-height:1.5;background:transparent;}}
+        .wrap{{background:rgba(255,255,255,0.85);padding:12px 14px;border-radius:6px;}}
         h1{{font-size:22px;border-bottom:2px solid #1a1a1a;padding-bottom:8px;margin-bottom:16px;text-align:center;color:#0f172a;}}
         table.meta{{width:100%;font-size:13px;margin-bottom:16px;}} table.meta td{{padding:3px 0;}}
         table.items{{border-collapse:collapse;width:100%;font-size:12px;margin-top:12px;}}
@@ -343,7 +349,7 @@ async def receive_requisition_submit(
         table.items tfoot td{{font-weight:700;background:#f8fafc;}}
         .footer{{margin-top:28px;font-size:11px;color:#475569;text-align:center;border-top:1px solid #cbd5e1;padding-top:12px;}}
         </style></head>
-        <body><div class="wrap">
+        <body>{lh_bg_img}<div class="wrap">
         <p style="font-size:11px;color:#666;margin-bottom:4px">Challan No: {final_challan_number} | Date: {challan_date}</p>
         <h1>Accepted Challan (গৃহীত চালান)</h1>
         <table class="meta">

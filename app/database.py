@@ -243,13 +243,22 @@ async def init_db() -> None:
 
             # ── work_orders ──────────────────────────────────────────────────────────
             for col, defn in [
-                ("letterhead_slot", "VARCHAR(10)"),
+                ("letterhead_slot", "VARCHAR(50)"),
                 ("notes", "TEXT"),
                 ("delivery_started_at", "TIMESTAMP WITH TIME ZONE"),
                 ("delivery_completed_at", "TIMESTAMP WITH TIME ZONE"),
             ]:
                 if not col_exists("work_orders", col):
                     await conn.execute(text(f"ALTER TABLE work_orders ADD COLUMN IF NOT EXISTS {col} {defn}"))
+
+            # ── Widen work_orders.letterhead_slot for named company pad keys ─────────
+            try:
+                await conn.execute(text("""
+                    ALTER TABLE work_orders
+                    ALTER COLUMN letterhead_slot TYPE VARCHAR(50)
+                """))
+            except Exception as e:
+                logger.warning("work_orders.letterhead_slot widen skipped: %s", e)
 
             # ── Self-heal desynced status rows (idempotent) ──────────────────────────
             # 1. Repair requisition_vendors stuck in 'pending' despite having a quotation row.
@@ -434,7 +443,7 @@ async def init_db() -> None:
                     await conn.execute(text(f"ALTER TABLE decisions ADD COLUMN {col} {defn}"))
 
             for col, defn in [
-                ("letterhead_slot", "VARCHAR(10)"),
+                ("letterhead_slot", "VARCHAR(50)"),
                 ("notes", "TEXT"),
                 ("delivery_started_at", "DATETIME"),
                 ("delivery_completed_at", "DATETIME"),

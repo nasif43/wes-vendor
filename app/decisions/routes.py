@@ -333,12 +333,8 @@ async def approve_work_order(
         from app.settings.models import SystemSettings
         import uuid
 
-        active_slot_row = await db.get(SystemSettings, "active_letterhead")
-        letterhead_url = None
-        if active_slot_row:
-            lh_row = await db.get(SystemSettings, f"letterhead_{active_slot_row.value}")
-            if lh_row:
-                letterhead_url = lh_row.value
+        from app.settings.letterheads import resolve_letterhead
+        _, letterhead_url, top_mm, bottom_mm = await resolve_letterhead(db, None)
 
         # Get winning vendor link for PDF data
         from app.requisitions.models import RequisitionVendor
@@ -363,7 +359,7 @@ async def approve_work_order(
                 else None
             )
 
-        pdf_bytes = await generate_work_order_pdf(_WOProxy(), letterhead_url)
+        pdf_bytes = await generate_work_order_pdf(_WOProxy(), letterhead_url, top_mm=top_mm, bottom_mm=bottom_mm)
         if pdf_bytes:
             from app.storage import BUCKET_NAME, upload_file
             remote_path = f"work_orders/{decision.id}/{uuid.uuid4()}.pdf"

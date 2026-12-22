@@ -654,13 +654,9 @@ async def compare_quotations(
     # Flat list of active links (for the shortlist matrix, backward-compat)
     active_links = [e["active"] for e in vendor_entries]
 
-    # Fetch letterheads
-    letterheads = {}
-    for slot in ["1", "2", "3", "4"]:
-        url_row = await db.get(SystemSettings, f"letterhead_{slot}")
-        if url_row and url_row.value:
-            name_row = await db.get(SystemSettings, f"letterhead_{slot}_name")
-            letterheads[slot] = name_row.value if name_row else f"Letterhead {slot}"
+    # Fetch letterheads (built-in official pads + custom upload slots)
+    from app.settings.letterheads import get_letterhead_choices
+    letterheads = await get_letterhead_choices(db)
 
     return templates.TemplateResponse(
         request, "quotations/compare.html", {

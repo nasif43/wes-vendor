@@ -50,17 +50,26 @@ async def settings_page(
         "test_override": cfg.sms_test_override_number or "",
     }
 
-    # Load letterhead slots (1–4)
+    from app.settings.letterheads import (
+        BUILTIN_LETTERHEADS,
+        CUSTOM_SLOTS,
+        get_active_letterhead_key,
+        get_all_letterheads,
+    )
+
+    # Load built-in official company letterheads + custom upload slots (1–4)
+    all_lh = await get_all_letterheads(db)
+    builtin_letterheads = [all_lh[item["key"]] for item in BUILTIN_LETTERHEADS if item["key"] in all_lh]
+
     letterheads: dict[str, str | None] = {}
     letterhead_names: dict[str, str] = {}
-    for slot in ["1", "2", "3", "4"]:
+    for slot in CUSTOM_SLOTS:
         row = await db.get(SystemSettings, f"letterhead_{slot}")
         letterheads[slot] = row.value if row else None
-        name_row = await db.get(SystemSettings, f'letterhead_{slot}_name')
-        letterhead_names[slot] = name_row.value if name_row else f'Slot {slot}'
+        name_row = await db.get(SystemSettings, f"letterhead_{slot}_name")
+        letterhead_names[slot] = name_row.value if name_row else f"Slot {slot}"
 
-    active_row = await db.get(SystemSettings, "active_letterhead")
-    active_slot = active_row.value if active_row else None
+    active_slot = await get_active_letterhead_key(db)
 
     return templates.TemplateResponse(
         request,
@@ -73,6 +82,7 @@ async def settings_page(
             "saved": request.query_params.get("saved"),
             "error": request.query_params.get("error"),
             "sms_test_sent": request.query_params.get("sms_test_sent"),
+            "builtin_letterheads": builtin_letterheads,
             "letterheads": letterheads,
             "letterhead_names": letterhead_names,
             "active_slot": active_slot,
@@ -211,17 +221,27 @@ async def upload_letterhead(
     user: UserProfile = Depends(require_settings_access),
     db: AsyncSession = Depends(get_db),
 ):
-    from app.storage import BUCKET_NAME, upload_file
+    from urllib.parse import quote_plus
     import uuid
-    
-    if slot not in ['1', '2', '3', '4']:
+    from app.settings.letterheads import CUSTOM_SLOTS, convert_uploaded_letterhead
+    from app.storage import BUCKET_NAME, upload_file
+
+    if slot not in CUSTOM_SLOTS:
         return RedirectResponse("/settings?error=invalid_slot", status_code=303)
-        
+
     contents = await letterhead_image.read()
-    ext = letterhead_image.filename.split('.')[-1] if '.' in letterhead_image.filename else 'jpg'
+    try:
+        normalized_bytes, ext, content_type = convert_uploaded_letterhead(
+            contents,
+            letterhead_image.filename,
+            letterhead_image.content_type,
+        )
+    except ValueError as exc:
+        return RedirectResponse(f"/settings?error={quote_plus(str(exc))}", status_code=303)
+
     remote_path = f"letterheads/{uuid.uuid4()}.{ext}"
-    url = await upload_file(BUCKET_NAME, remote_path, contents, letterhead_image.content_type)
-    
+    url = await upload_file(BUCKET_NAME, remote_path, normalized_bytes, content_type)
+
     if url:
         key = f"letterhead_{slot}"
         row = await db.get(SystemSettings, key)
@@ -232,8 +252,32 @@ async def upload_letterhead(
             row.value = url
         await db.commit()
         return RedirectResponse("/settings?saved=1", status_code=303)
-        
+
     return RedirectResponse("/settings?error=upload_failed", status_code=303)
+
+
+@router.post("/letterhead/clear")
+async def clear_letterhead(
+    slot: str = Form(...),
+    user: UserProfile = Depends(require_settings_access),
+    db: AsyncSession = Depends(get_db),
+):
+    from app.settings.letterheads import CUSTOM_SLOTS, DEFAULT_LETTERHEAD_KEY
+
+    if slot not in CUSTOM_SLOTS:
+        return RedirectResponse("/settings?error=invalid_slot", status_code=303)
+
+    row = await db.get(SystemSettings, f"letterhead_{slot}")
+    if row:
+        await db.delete(row)
+
+    active_row = await db.get(SystemSettings, "active_letterhead")
+    if active_row and active_row.value == slot:
+        active_row.value = DEFAULT_LETTERHEAD_KEY
+
+    await db.commit()
+    return RedirectResponse("/settings?saved=1", status_code=303)
+
 
 @router.post("/letterhead/activate")
 async def activate_letterhead(
@@ -242,9 +286,17 @@ async def activate_letterhead(
     user: UserProfile = Depends(require_settings_access),
     db: AsyncSession = Depends(get_db),
 ):
-    if slot not in ['1', '2', '3', '4']:
+    from app.settings.letterheads import BUILTIN_BY_KEY, CUSTOM_SLOTS, VALID_LETTERHEAD_KEYS
+
+    if slot not in VALID_LETTERHEAD_KEYS:
         return RedirectResponse("/settings?error=invalid_slot", status_code=303)
-        
+    if slot in CUSTOM_SLOTS:
+        existing = await db.get(SystemSettings, f"letterhead_{slot}")
+        if not existing or not existing.value:
+            return RedirectResponse("/settings?error=Upload+a+letterhead+before+activating+this+slot", status_code=303)
+    elif slot not in BUILTIN_BY_KEY:
+        return RedirectResponse("/settings?error=invalid_slot", status_code=303)
+
     key = "active_letterhead"
     row = await db.get(SystemSettings, key)
     if not row:
@@ -255,6 +307,7 @@ async def activate_letterhead(
     await db.commit()
     return RedirectResponse("/settings?saved=1", status_code=303)
 
+
 @router.post("/letterhead/rename")
 async def rename_letterhead(
     request: Request,
@@ -263,9 +316,11 @@ async def rename_letterhead(
     user: UserProfile = Depends(require_settings_access),
     db: AsyncSession = Depends(get_db),
 ):
-    if slot not in ['1', '2', '3', '4']:
+    from app.settings.letterheads import VALID_LETTERHEAD_KEYS
+
+    if slot not in VALID_LETTERHEAD_KEYS:
         return RedirectResponse("/settings?error=invalid_slot", status_code=303)
-        
+
     key = f"letterhead_{slot}_name"
     row = await db.get(SystemSettings, key)
     if not row:
