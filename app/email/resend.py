@@ -745,6 +745,177 @@ async def build_cancellation_notification(
     }, cc)
 
 
+async def build_cancel_request_email(
+    req_ref: str,
+    req_title: str,
+    req_status: str,
+    requester_name: str,
+    reason: str,
+    items_summary: str = "",
+    total_qty: str = "",
+    detail_url: str = "",
+    for_user=None,
+    db=None,
+) -> dict | None:
+    """Internal email sent to CC recipients when an officer requests requisition cancellation.
+
+    Strictly blind-safe (contains zero quotation pricing or totals) and never notifies suppliers.
+    """
+    import html as _html
+
+    cc_list = await resolve_cc_emails(for_user=for_user, db=db)
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for addr in cc_list:
+        clean = (addr or "").strip()
+        if clean and clean.lower() not in seen:
+            deduped.append(clean)
+            seen.add(clean.lower())
+    if not deduped:
+        logger.warning("No CC emails configured — skipping cancel request email for %s", req_ref)
+        return None
+
+    esc_ref = _html.escape(req_ref or "")
+    esc_title = _html.escape(req_title or "")
+    esc_status = _html.escape((req_status or "").replace("_", " ").title())
+    esc_requester = _html.escape(requester_name or "Staff")
+    esc_reason = _html.escape(reason or "No reason provided")
+    esc_items = _html.escape(items_summary) if items_summary else ""
+    esc_qty = _html.escape(total_qty) if total_qty else ""
+    esc_url = _html.escape(detail_url, quote=True) if detail_url else ""
+    footer = _email_footer()
+
+    items_row = f"<tr><td style='padding:4px 8px 4px 0; color:#64748b; font-weight:600;'>Items:</td><td style='padding:4px 0; color:#0f172a;'>{esc_items}</td></tr>" if esc_items else ""
+    qty_row = f"<tr><td style='padding:4px 8px 4px 0; color:#64748b; font-weight:600;'>Total Qty:</td><td style='padding:4px 0; color:#0f172a;'>{esc_qty}</td></tr>" if esc_qty else ""
+    cta_block = (
+        f"<p style='margin-top:18px;'><a href='{esc_url}' style='display:inline-block; background:#b45309; color:#ffffff; text-decoration:none; font-weight:700; font-size:13px; padding:10px 18px; border-radius:8px;'>Review &amp; Approve / Decline</a></p>"
+        if esc_url
+        else ""
+    )
+
+    html = f"""
+    <h2 style="color:#0f172a; margin-bottom:8px;">Cancellation Request Awaiting Approval</h2>
+    <p style="color:#334155; font-size:13px; line-height:1.5;">
+      <strong>{esc_requester}</strong> has requested cancellation of requisition <strong>[{esc_ref}] {esc_title}</strong>.
+    </p>
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:12px 14px; margin:14px 0; font-size:13px;">
+      <table style="border-collapse:collapse; width:100%; font-size:13px;">
+        <tr><td style="padding:4px 8px 4px 0; color:#64748b; font-weight:600; width:120px;">Reference:</td><td style="padding:4px 0; color:#0f172a; font-family:monospace; font-weight:700;">{esc_ref}</td></tr>
+        <tr><td style="padding:4px 8px 4px 0; color:#64748b; font-weight:600;">Title:</td><td style="padding:4px 0; color:#0f172a; font-weight:600;">{esc_title}</td></tr>
+        <tr><td style="padding:4px 8px 4px 0; color:#64748b; font-weight:600;">Current Stage:</td><td style="padding:4px 0; color:#0f172a;">{esc_status}</td></tr>
+        {items_row}
+        {qty_row}
+        <tr><td style="padding:4px 8px 4px 0; color:#64748b; font-weight:600;">Requested By:</td><td style="padding:4px 0; color:#0f172a;">{esc_requester}</td></tr>
+      </table>
+    </div>
+    <div style="background:#fffbeb; border:1px solid #fcd34d; border-radius:8px; padding:12px 14px; margin:14px 0; font-size:13px; color:#78350f;">
+      <strong>Reason for Cancellation:</strong><br>
+      {esc_reason}
+    </div>
+    <p style="color:#475569; font-size:12px; line-height:1.5;">
+      The requisition remains <strong>active</strong> until management approves or declines this request. Suppliers have <strong>not</strong> been notified.
+    </p>
+    {cta_block}
+    {footer}
+    """
+
+    payload = {
+        "from": f"Wener Supplier Management <{settings.mail_from}>",
+        "to": [deduped[0]],
+        "subject": f"[{req_ref}] Cancellation Requested: {req_title}",
+        "html": html,
+    }
+    return _apply_cc(payload, deduped[1:])
+
+
+async def build_cancel_decision_email(
+    to: str,
+    requester_name: str,
+    req_ref: str,
+    req_title: str,
+    approved: bool,
+    decided_by_name: str,
+    reason: str = "",
+    decision_note: str = "",
+    detail_url: str = "",
+    for_user=None,
+    db=None,
+) -> dict | None:
+    """Internal email sent to the requesting officer when management approves or declines a cancellation request.
+
+    Respects asymmetrical chain-of-command (CCs active procurement_manager only when requester is a
+    procurement executive; never CCs executives for managers) and avoids redundant CC quota burn.
+    """
+    import html as _html
+
+    to_clean = (to or "").strip()
+    if not to_clean:
+        logger.warning("Missing requester email — skipping cancel decision email for %s", req_ref)
+        return None
+
+    cc_list: list[str] = []
+    if for_user is not None:
+        role_str = str(for_user.role.value if hasattr(for_user.role, "value") else (for_user.role or "")).lower()
+        is_exec = (role_str == "procurement") or getattr(for_user, "is_procurement_executive", False)
+        if is_exec:
+            seen = {to_clean.lower()}
+            for m_email in await get_procurement_manager_emails(db=db, for_user=for_user):
+                clean = (m_email or "").strip()
+                if clean and clean.lower() not in seen:
+                    cc_list.append(clean)
+                    seen.add(clean.lower())
+
+    status_word = "Approved" if approved else "Declined"
+    box_bg = "#fef2f2" if approved else "#f0fdf4"
+    box_border = "#fecaca" if approved else "#bbf7d0"
+    box_fg = "#991b1b" if approved else "#166534"
+    outcome_text = (
+        "This requisition has been <strong>cancelled</strong> and pending supplier quotation links have been deactivated. Suppliers were <strong>not</strong> notified."
+        if approved
+        else "This requisition remains <strong>active</strong> and existing supplier quotation links stay open."
+    )
+
+    esc_ref = _html.escape(req_ref or "")
+    esc_title = _html.escape(req_title or "")
+    esc_requester = _html.escape(requester_name or "Officer")
+    esc_decider = _html.escape(decided_by_name or "Management")
+    esc_reason = _html.escape(reason) if reason else ""
+    esc_note = _html.escape(decision_note) if decision_note else ""
+    esc_url = _html.escape(detail_url, quote=True) if detail_url else ""
+    footer = _email_footer()
+
+    reason_block = f"<p style='margin:6px 0; font-size:13px; color:#334155;'><strong>Your Request Reason:</strong> {esc_reason}</p>" if esc_reason else ""
+    note_block = f"<p style='margin:6px 0; font-size:13px; color:#334155;'><strong>Management Note:</strong> {esc_note}</p>" if esc_note else ""
+    cta_block = (
+        f"<p style='margin-top:16px;'><a href='{esc_url}' style='display:inline-block; background:#1e40af; color:#ffffff; text-decoration:none; font-weight:700; font-size:13px; padding:10px 18px; border-radius:8px;'>View Requisition</a></p>"
+        if esc_url
+        else ""
+    )
+
+    html = f"""
+    <h2 style="color:#0f172a; margin-bottom:8px;">Cancellation Request {status_word}</h2>
+    <p style="color:#334155; font-size:13px; line-height:1.5;">
+      Hi {esc_requester},
+    </p>
+    <div style="background:{box_bg}; border:1px solid {box_border}; border-radius:8px; padding:12px 14px; margin:14px 0; font-size:13px; color:{box_fg}; line-height:1.5;">
+      Your cancellation request for <strong>[{esc_ref}] {esc_title}</strong> has been <strong>{status_word.lower()}</strong> by <strong>{esc_decider}</strong>.
+    </div>
+    <p style="color:#334155; font-size:13px; line-height:1.5;">{outcome_text}</p>
+    {reason_block}
+    {note_block}
+    {cta_block}
+    {footer}
+    """
+
+    payload = {
+        "from": f"Wener Supplier Management <{settings.mail_from}>",
+        "to": [to_clean],
+        "subject": f"[{req_ref}] Cancellation Request {status_word}: {req_title}",
+        "html": html,
+    }
+    return _apply_cc(payload, cc_list)
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Resend Health & Quota Checker
 # ──────────────────────────────────────────────────────────────────────────────

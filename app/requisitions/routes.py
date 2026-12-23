@@ -1,3 +1,4 @@
+import logging
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -16,6 +17,7 @@ from app.requisitions.models import Requisition, RequisitionStatus
 from app.settings.models import SystemSettings
 from app.requisitions.models import RequisitionVendor
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 ALLOWED_DEMAND_MIME_TYPES = {
@@ -656,9 +658,36 @@ async def view_requisition(
 
 
 
+def _cancel_email_context(req: Requisition, request: Request) -> tuple[str, str, str]:
+    """Return (items_summary, total_qty, detail_url) with zero pricing for cancel-workflow emails."""
+    from app.config import get_settings
+    from app.utils.number_formatting import format_quantity
+
+    items_summary = ""
+    if req.items:
+        names = [str(it.get("name", "")).strip() for it in req.items if isinstance(it, dict) and it.get("name")]
+        if names:
+            items_summary = ", ".join(names[:5])
+            if len(names) > 5:
+                items_summary += f" (+{len(names) - 5} more)"
+    if not items_summary and req.item_description:
+        items_summary = str(req.item_description).strip()[:160]
+
+    total_qty = ""
+    if req.quantity is not None:
+        unit_part = f" {req.unit}" if req.unit else ""
+        total_qty = f"{format_quantity(req.quantity)}{unit_part}".strip()
+
+    configured_url = (get_settings().app_url or "").strip().rstrip("/")
+    base_url = configured_url if configured_url else str(request.base_url).rstrip("/")
+    detail_url = f"{base_url}/requisitions/{req.id}"
+    return items_summary, total_qty, detail_url
+
+
 @router.post("/{req_id}/cancel")
 async def cancel_requisition(
     req_id: str,
+    request: Request,
     reason: str = Form(""),
     user: UserProfile = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -730,6 +759,30 @@ async def cancel_requisition(
     )
     await db.flush()
     await db.commit()
+
+    # Notify configured CC list (plus procurement_manager for execs) — never suppliers, zero pricing
+    try:
+        from app.email.resend import build_cancel_request_email, send_batch
+
+        items_summary, total_qty, detail_url = _cancel_email_context(req, request)
+        status_val = req.status.value if hasattr(req.status, "value") else str(req.status)
+        payload = await build_cancel_request_email(
+            req_ref=req.reference_code,
+            req_title=req.title,
+            req_status=status_val,
+            requester_name=user.full_name,
+            reason=clean_reason,
+            items_summary=items_summary,
+            total_qty=total_qty,
+            detail_url=detail_url,
+            for_user=user,
+            db=db,
+        )
+        if payload:
+            await send_batch([payload])
+    except Exception:
+        logger.exception("Failed to send cancel request email for req %s", req_id)
+
     return RedirectResponse(
         url=f"/requisitions/{req_id}?success=Cancellation+request+submitted+for+management+approval",
         status_code=303,
@@ -739,6 +792,7 @@ async def cancel_requisition(
 @router.post("/{req_id}/cancel-request/approve")
 async def approve_cancel_request(
     req_id: str,
+    request: Request,
     note: str = Form(""),
     user: UserProfile = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -763,7 +817,12 @@ async def approve_cancel_request(
 
     clean_note = (note or "").strip()
     req_reason = (req.cancel_request_reason or "").strip()
-    requester_name = req.cancel_requester.full_name if req.cancel_requester else "Requester"
+    requester_id = req.cancel_requested_by
+    requester = req.cancel_requester
+    if requester is None and requester_id:
+        requester = await db.get(UserProfile, requester_id)
+    requester_name = requester.full_name if requester else "Requester"
+    requester_email = requester.email if requester else ""
     final_reason = req_reason or "Approved cancellation request"
     if clean_note:
         final_reason = f"{final_reason} (Approval note: {clean_note})"
@@ -786,6 +845,31 @@ async def approve_cancel_request(
 
     await db.flush()
     await db.commit()
+
+    # Notify requesting officer (and procurement_manager if requester is an exec) — never suppliers
+    if requester_email:
+        try:
+            from app.email.resend import build_cancel_decision_email, send_batch
+
+            _, _, detail_url = _cancel_email_context(req, request)
+            payload = await build_cancel_decision_email(
+                to=requester_email,
+                requester_name=requester_name,
+                req_ref=req.reference_code,
+                req_title=req.title,
+                approved=True,
+                decided_by_name=user.full_name,
+                reason=req_reason,
+                decision_note=clean_note,
+                detail_url=detail_url,
+                for_user=requester,
+                db=db,
+            )
+            if payload:
+                await send_batch([payload])
+        except Exception:
+            logger.exception("Failed to send cancel approval email for req %s", req_id)
+
     return RedirectResponse(
         url=f"/requisitions/{req_id}?success=Cancellation+request+approved+and+requisition+cancelled",
         status_code=303,
@@ -795,6 +879,7 @@ async def approve_cancel_request(
 @router.post("/{req_id}/cancel-request/decline")
 async def decline_cancel_request(
     req_id: str,
+    request: Request,
     note: str = Form(""),
     user: UserProfile = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -817,7 +902,12 @@ async def decline_cancel_request(
             status_code=303,
         )
 
-    requester_name = req.cancel_requester.full_name if req.cancel_requester else "Requester"
+    requester_id = req.cancel_requested_by
+    requester = req.cancel_requester
+    if requester is None and requester_id:
+        requester = await db.get(UserProfile, requester_id)
+    requester_name = requester.full_name if requester else "Requester"
+    requester_email = requester.email if requester else ""
     prev_reason = (req.cancel_request_reason or "").strip()
     clean_note = (note or "").strip()
 
@@ -839,6 +929,31 @@ async def decline_cancel_request(
     )
     await db.flush()
     await db.commit()
+
+    # Notify requesting officer (and procurement_manager if requester is an exec) — never suppliers
+    if requester_email:
+        try:
+            from app.email.resend import build_cancel_decision_email, send_batch
+
+            _, _, detail_url = _cancel_email_context(req, request)
+            payload = await build_cancel_decision_email(
+                to=requester_email,
+                requester_name=requester_name,
+                req_ref=req.reference_code,
+                req_title=req.title,
+                approved=False,
+                decided_by_name=user.full_name,
+                reason=prev_reason,
+                decision_note=clean_note,
+                detail_url=detail_url,
+                for_user=requester,
+                db=db,
+            )
+            if payload:
+                await send_batch([payload])
+        except Exception:
+            logger.exception("Failed to send cancel decline email for req %s", req_id)
+
     return RedirectResponse(
         url=f"/requisitions/{req_id}?success=Cancellation+request+declined+—+order+remains+active",
         status_code=303,

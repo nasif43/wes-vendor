@@ -553,6 +553,13 @@ async def test_non_management_cancel_creates_request_then_management_approves(as
         is_management=False,
         can_view_quotations=False,
     )
+    proc_mgr = await _make_user(
+        async_db,
+        role=UserRole.PROCUREMENT_MANAGER,
+        full_name="Mizanur Manager",
+        is_management=False,
+        can_view_quotations=False,
+    )
     manager = await _make_user(
         async_db,
         role=UserRole.OPERATIONS_MANAGER,
@@ -592,7 +599,8 @@ async def test_non_management_cancel_creates_request_then_management_approves(as
     transport = ASGITransport(app=app)
     try:
         with (
-            patch("app.email.resend.send_batch", new_callable=AsyncMock) as mock_email,
+            patch("app.email.resend.get_cc_emails", new_callable=AsyncMock, return_value=["cc1@wenerbd.cloud", "md@wenerbd.cloud"]),
+            patch("app.email.resend.send_batch", new_callable=AsyncMock, return_value=True) as mock_email,
             patch("app.sms.rml.send_sms_batch", new_callable=AsyncMock) as mock_sms,
         ):
             # 1) Non-management creator sees "Request Cancel" and submits a request
@@ -612,6 +620,21 @@ async def test_non_management_cancel_creates_request_then_management_approves(as
                 assert res_req.status_code == 303
                 assert "management+approval" in res_req.headers["location"]
 
+                # CC list + procurement_manager must receive request email (blind-safe, no suppliers)
+                assert mock_email.call_count == 1
+                req_payload = mock_email.call_args.args[0][0]
+                assert req_payload["to"] == ["cc1@wenerbd.cloud"]
+                assert set(req_payload["cc"]) == {"md@wenerbd.cloud", proc_mgr.email}
+                assert req.reference_code in req_payload["subject"]
+                assert "Cancellation Requested" in req_payload["subject"]
+                assert req.title in req_payload["html"]
+                assert "Duplicate requisition" in req_payload["html"]
+                assert "Export Carton 5-Ply" in req_payload["html"]
+                assert "50 pcs" in req_payload["html"]
+                assert "2500" not in req_payload["html"]
+                assert v_pending.contact_email not in str(req_payload)
+                assert v_submitted.contact_email not in str(req_payload)
+
                 await async_db.refresh(req)
                 await async_db.refresh(rv_pending)
                 assert req.status == RequisitionStatus.IN_PROGRESS
@@ -620,7 +643,7 @@ async def test_non_management_cancel_creates_request_then_management_approves(as
                 assert req.cancel_request_reason == "Duplicate requisition"
                 assert rv_pending.status == "pending"
 
-                # Duplicate pending request blocked
+                # Duplicate pending request blocked (no extra email)
                 res_dup = await client.post(
                     f"/requisitions/{req.id}/cancel",
                     data={"reason": "Second try"},
@@ -628,6 +651,7 @@ async def test_non_management_cancel_creates_request_then_management_approves(as
                 )
                 assert res_dup.status_code == 303
                 assert "already+pending" in res_dup.headers["location"]
+                assert mock_email.call_count == 1
 
                 # Non-management CANNOT approve or decline their own request
                 res_self_app = await client.post(
@@ -680,7 +704,17 @@ async def test_non_management_cancel_creates_request_then_management_approves(as
                 assert app_res.status_code == 303
                 assert "approved" in app_res.headers["location"]
 
-            mock_email.assert_not_called()
+            # Approval emails requesting officer (+ procurement_manager CC for exec) — never suppliers
+            assert mock_email.call_count == 2
+            dec_payload = mock_email.call_args.args[0][0]
+            assert dec_payload["to"] == [creator.email]
+            assert dec_payload["cc"] == [proc_mgr.email]
+            assert "Approved" in dec_payload["subject"]
+            assert req.reference_code in dec_payload["subject"]
+            assert "Duplicate requisition" in dec_payload["html"]
+            assert "Confirmed duplicate" in dec_payload["html"]
+            assert v_pending.contact_email not in str(dec_payload)
+            assert v_submitted.contact_email not in str(dec_payload)
             mock_sms.assert_not_called()
 
         await async_db.refresh(req)
@@ -732,27 +766,42 @@ async def test_management_decline_cancel_request_keeps_order_active(async_db):
 
     transport = ASGITransport(app=app)
     try:
-        # Creator submits request
-        app.dependency_overrides[get_current_user] = lambda: creator
-        app.dependency_overrides[get_db] = lambda: async_db
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            res_req = await client.post(
-                f"/requisitions/{req.id}/cancel",
-                data={"reason": "Thought stock arrived"},
-                follow_redirects=False,
-            )
-            assert res_req.status_code == 303
+        with (
+            patch("app.email.resend.get_cc_emails", new_callable=AsyncMock, return_value=["cc@wenerbd.cloud"]),
+            patch("app.email.resend.send_batch", new_callable=AsyncMock, return_value=True) as mock_email,
+            patch("app.sms.rml.send_sms_batch", new_callable=AsyncMock) as mock_sms,
+        ):
+            # Creator submits request
+            app.dependency_overrides[get_current_user] = lambda: creator
+            app.dependency_overrides[get_db] = lambda: async_db
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                res_req = await client.post(
+                    f"/requisitions/{req.id}/cancel",
+                    data={"reason": "Thought stock arrived"},
+                    follow_redirects=False,
+                )
+                assert res_req.status_code == 303
 
-        # Management declines
-        app.dependency_overrides[get_current_user] = lambda: manager
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            res_dec = await client.post(
-                f"/requisitions/{req.id}/cancel-request/decline",
-                data={"note": "Still needed for Line 2"},
-                follow_redirects=False,
-            )
-            assert res_dec.status_code == 303
-            assert "declined" in res_dec.headers["location"]
+            # Management declines
+            app.dependency_overrides[get_current_user] = lambda: manager
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                res_dec = await client.post(
+                    f"/requisitions/{req.id}/cancel-request/decline",
+                    data={"note": "Still needed for Line 2"},
+                    follow_redirects=False,
+                )
+                assert res_dec.status_code == 303
+                assert "declined" in res_dec.headers["location"]
+
+            assert mock_email.call_count == 2
+            dec_payload = mock_email.call_args.args[0][0]
+            assert dec_payload["to"] == [creator.email]
+            assert "Declined" in dec_payload["subject"]
+            assert req.reference_code in dec_payload["subject"]
+            assert "Thought stock arrived" in dec_payload["html"]
+            assert "Still needed for Line 2" in dec_payload["html"]
+            assert v_pending.contact_email not in str(dec_payload)
+            mock_sms.assert_not_called()
 
         await async_db.refresh(req)
         await async_db.refresh(rv_pending)
@@ -767,5 +816,62 @@ async def test_management_decline_cancel_request_keeps_order_active(async_db):
             await async_db.execute(select(AuditLog.action).where(AuditLog.entity_id == req.id))
         ).scalars().all()
         assert "CANCELLATION_REQUEST_DECLINED" in actions
+    finally:
+        app.dependency_overrides.clear()
+
+
+async def test_procurement_manager_cancel_request_does_not_cc_executive(async_db):
+    """Asymmetrical CC rule: manager cancel request & decision emails must NEVER CC executives."""
+    exec_user = await _make_user(
+        async_db,
+        role=UserRole.PROCUREMENT,
+        full_name="Omar Exec",
+        is_management=False,
+        can_view_quotations=False,
+    )
+    proc_mgr = await _make_user(
+        async_db,
+        role=UserRole.PROCUREMENT_MANAGER,
+        full_name="Mizanur Mgr",
+        is_management=False,
+        can_view_quotations=False,
+    )
+    mgmt = await _make_user(
+        async_db,
+        role=UserRole.OPERATIONS_MANAGER,
+        full_name="Ops Mgmt",
+        is_management=True,
+    )
+    req = await _make_req(async_db, proc_mgr, status=RequisitionStatus.IN_PROGRESS)
+
+    transport = ASGITransport(app=app)
+    try:
+        with (
+            patch("app.email.resend.get_cc_emails", new_callable=AsyncMock, return_value=["md@wenerbd.cloud"]),
+            patch("app.email.resend.send_batch", new_callable=AsyncMock, return_value=True) as mock_email,
+        ):
+            app.dependency_overrides[get_current_user] = lambda: proc_mgr
+            app.dependency_overrides[get_db] = lambda: async_db
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                await client.post(
+                    f"/requisitions/{req.id}/cancel",
+                    data={"reason": "Vendor out of stock"},
+                    follow_redirects=False,
+                )
+            req_payload = mock_email.call_args.args[0][0]
+            assert req_payload["to"] == ["md@wenerbd.cloud"]
+            assert exec_user.email not in str(req_payload)
+
+            app.dependency_overrides[get_current_user] = lambda: mgmt
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                await client.post(
+                    f"/requisitions/{req.id}/cancel-request/approve",
+                    data={"note": "Noted"},
+                    follow_redirects=False,
+                )
+            dec_payload = mock_email.call_args.args[0][0]
+            assert dec_payload["to"] == [proc_mgr.email]
+            assert "cc" not in dec_payload
+            assert exec_user.email not in str(dec_payload)
     finally:
         app.dependency_overrides.clear()
