@@ -86,17 +86,43 @@
     </div>
 
     {% if link.quotation %}
-        {% if link.quotation.submission_type == 'image' and link.quotation.image_url %}
-        <div class="bg-white rounded-2xl border border-slate-200 p-6 mb-6 shadow-xs">
-            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-4">Original Attached Quote Image / Document</h3>
-            <img src="{{ link.quotation.image_url }}" alt="Quotation" class="w-full max-h-[700px] object-contain rounded-xl border border-slate-200 bg-slate-50">
+        {% set req_status_str = link.requisition.status.value if (link.requisition and link.requisition.status.value is defined) else (link.requisition.status|string if link.requisition else '') %}
+        {% set is_post_award = req_status_str in ['awarded', 'work_order_issued', 'receiving', 'received', 'closed'] %}
+        {% set hide_price = user and user.is_procurement_blind and not is_post_award %}
+
+        {% if link.quotation.image_url %}
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 mb-6 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+                <div>
+                    <h3 class="text-xs font-bold text-slate-700 uppercase tracking-wider">Uploaded Supplier Quotation Document</h3>
+                    <p class="text-[11px] text-slate-500 mt-0.5">Original attachment submitted by {{ link.vendor.company_name }}.</p>
+                </div>
+                {% if not hide_price %}
+                <a href="{{ link.quotation.image_url }}" target="_blank" rel="noopener"
+                   class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-xs font-bold text-slate-800 transition active:scale-95">
+                    <svg class="w-4 h-4 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+                    <span>{% if link.quotation.image_url.lower().endswith('.pdf') %}Open PDF{% else %}Open Full Size{% endif %}</span>
+                </a>
+                {% endif %}
+            </div>
+            {% if hide_price %}
+            <div class="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs text-slate-600 flex items-center gap-2">
+                <svg class="w-4 h-4 text-slate-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                <span>Uploaded quotation document is masked for your role until management approves the award.</span>
+            </div>
+            {% elif link.quotation.image_url.lower().endswith('.pdf') %}
+            <iframe src="{{ link.quotation.image_url }}" title="Uploaded quotation PDF"
+                    class="w-full h-[640px] rounded-xl border border-slate-200 bg-slate-50"></iframe>
+            {% else %}
+            <a href="{{ link.quotation.image_url }}" target="_blank" rel="noopener" class="block">
+                <img src="{{ link.quotation.image_url }}" alt="Uploaded quotation from {{ link.vendor.company_name }}"
+                     class="w-full max-h-[700px] object-contain rounded-xl border border-slate-200 bg-slate-50 hover:opacity-95 transition">
+            </a>
+            {% endif %}
         </div>
         {% endif %}
 
         {% if link.quotation.submission_type == 'form' and link.quotation.form_data %}
-        {% set req_status_str = link.requisition.status.value if (link.requisition and link.requisition.status.value is defined) else (link.requisition.status|string if link.requisition else '') %}
-        {% set is_post_award = req_status_str in ['awarded', 'work_order_issued', 'receiving', 'received', 'closed'] %}
-        {% set hide_price = user and user.is_procurement_blind and not is_post_award %}
 
         <!-- TABULAR QUOTATION ITEMS SPREADSHEET -->
         <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden mb-6">
